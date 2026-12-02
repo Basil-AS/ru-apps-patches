@@ -126,6 +126,85 @@ def adb(*args, check=True, timeout=120):
     return command(['adb', *args], check=check, timeout=timeout)
 
 
+def observe_adb(*args, timeout=120):
+    """Keep a failed observation distinct from an absent app process."""
+    try:
+        result = adb(*args, check=False, timeout=timeout)
+        return {'exit_code': result.returncode, 'timeout': False, 'output': result.stdout}
+    except subprocess.TimeoutExpired as error:
+        partial = error.stdout or ''
+        if isinstance(partial, bytes):
+            partial = partial.decode(errors='replace')
+        return {'exit_code': 124, 'timeout': True, 'output': partial}
+
+
+def observed_ok(result):
+    return result['exit_code'] == 0 and not result['timeout']
+
+
+def process_sample(result):
+    text = result['output'].strip()
+    present = observed_ok(result) and bool(re.fullmatch(r'[1-9]\d*(?:\s+[1-9]\d*)*', text))
+    absent = result['exit_code'] == 1 and not result['timeout'] and not text
+    return {'probe_succeeded': present or absent, 'process_present': present,
+            'process_ids': sorted(int(pid) for pid in text.split()) if present else [],
+            'exit_code': result['exit_code'], 'timeout': result['timeout']}
+
+
+def launch_observation(result):
+    status = re.search(r'^Status:\s*(ok|timeout)\s*$', result['output'], re.MULTILINE)
+    app_error = re.search(r'^(?:Error type \d+\s*$|Error: (?:Activity|Intent|Permission Denial|Not allowed)\b)',
+                          result['output'], re.MULTILINE)
+    # A transport error or subprocess timeout is not evidence that the app's
+    # launch failed. Only a recognized ActivityManager response is conclusive.
+    complete = not result['timeout'] and bool((observed_ok(result) and status) or app_error)
+    return {'launch_observation_complete': complete,
+            'launch_succeeded': observed_ok(result) and bool(status and status.group(1) == 'ok')}
+
+
+def crash_indicators(crash, events):
+    package = re.escape(PACKAGE)
+    named = bool(re.search(r'(?:Process:|>>>|Cmdline:)\s*' + package + r'(?=[:,\s]|$)', crash))
+    tags = set()
+    for line in events.splitlines():
+        # These ActivityManager records start with [user, pid, process, ...].
+        # A package mentioned only in another app's error message is not ours.
+        match = re.search(r'\bam_(anr|crash|proc_died)\s*(?:\([^)]*\))?\s*:\s*'
+                          r'\[\s*[^,]+,\s*[^,]+,\s*([^,\]]+)', line)
+        if match:
+            tag, process = match.group(1), match.group(2).strip()
+            if process == PACKAGE or (tag != 'proc_died' and process.startswith(PACKAGE + ':')):
+                tags.add(tag)
+    return {'app_crash': named or 'crash' in tags, 'app_anr': 'anr' in tags,
+            'app_process_died': 'proc_died' in tags}
+
+
+def classify_attempt(check):
+    """Process survival is a limited observation, never a functional pass."""
+    if (not check['buffers_complete'] or not check['activity_probe_succeeded'] or not check['reset_succeeded']
+            or not check['launch_observation_complete'] or not check['system_server_unchanged']
+            or not check['samples'] or not all(s['probe_succeeded'] for s in check['samples'])):
+        return 'measurement_incomplete'
+    indicators = check['crash_indicators']
+    if indicators['app_anr']:
+        return 'anr'
+    if indicators['app_crash']:
+        return 'crash'
+    if not check['launch_succeeded']:
+        return 'launch_failed'
+    if not all(s['process_present'] for s in check['samples']):
+        return 'process_exited'
+    if (indicators['app_process_died']
+            or len({tuple(s['process_ids']) for s in check['samples']}) != 1):
+        return 'process_restarted'
+    return 'process_survived'
+
+
+def require_emulator(serial, hardware):
+    if not re.fullmatch(r'emulator-\d+', serial) or hardware not in {'ranchu', 'ranchu64', 'goldfish'}:
+        raise ValueError('Refusing to uninstall applications outside an Android emulator')
+
+
 def sanitize(text):
     text = re.sub(r'https?://\S+', '<url>', text)
     text = re.sub(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', '<email>', text)
@@ -136,57 +215,84 @@ def sanitize(text):
 def launch_case(name, files):
     adb('shell', 'am', 'force-stop', PACKAGE, check=False)
     adb('uninstall', PACKAGE, check=False)
-    install = adb('install-multiple' if len(files) > 1 else 'install', *files, check=False)
-    output = {'name': name, 'install_exit_code': install.returncode, 'install_result': sanitize(install.stdout),
-              'file_sha256': {Path(p).name: sha(Path(p)) for p in files}, 'checks': []}
-    if install.returncode:
-        output['classification'] = 'install_failed'
+    remaining = observe_adb('shell', 'pm', 'list', 'packages', PACKAGE)
+    output = {'name': name, 'file_sha256': {Path(p).name: sha(Path(p)) for p in files}, 'checks': [],
+              'functional_tested': False}
+    if not observed_ok(remaining) or 'package:' + PACKAGE in [line.strip() for line in remaining['output'].splitlines()]:
+        output['classification'] = 'measurement_incomplete'
+        output['setup_error'] = 'fresh_installation_state_not_established'
         return output
-    resolved = adb('shell', 'cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.MAIN',
-                   '-c', 'android.intent.category.LAUNCHER', PACKAGE, check=False)
-    activities = [line.strip() for line in resolved.stdout.splitlines() if '/' in line and line.strip().startswith(PACKAGE)]
+    install = observe_adb('install-multiple' if len(files) > 1 else 'install', *files)
+    output.update(install_exit_code=install['exit_code'], install_result=sanitize(install['output']))
+    if not observed_ok(install) or 'Success' not in [line.strip() for line in install['output'].splitlines()]:
+        output['classification'] = ('install_failed' if not install['timeout'] and
+                                    re.search(r'INSTALL_FAILED_|Failure\s*\[', install['output'])
+                                    else 'measurement_incomplete')
+        return output
+    resolved = observe_adb('shell', 'cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.MAIN',
+                          '-c', 'android.intent.category.LAUNCHER', PACKAGE)
+    if not observed_ok(resolved):
+        output['classification'] = 'measurement_incomplete'
+        output['setup_error'] = 'launcher_query_failed'
+        return output
+    activities = [line.strip() for line in resolved['output'].splitlines() if line.strip().startswith(PACKAGE + '/')]
     if not activities:
-        output.update(classification='no_launcher',resolve_activity=sanitize(resolved.stdout))
+        output.update(classification='no_launcher', resolve_activity=sanitize(resolved['output']))
         return output
     component = activities[-1]
     output['component'] = component
-    adb('logcat', '-c')
-    adb('logcat', '-b', 'crash', '-c')
     for attempt in range(2):
-        started = adb('shell', 'am', 'start', '-W', '-n', component, check=False)
+        server_before = process_sample(observe_adb('shell', 'pidof', 'system_server', timeout=20))
+        cleared_crash = observe_adb('logcat', '-b', 'crash', '-c')
+        cleared_events = observe_adb('logcat', '-b', 'events', '-c')
+        started = observe_adb('shell', 'am', 'start', '-W', '-n', component)
         samples = []
         observation_started = time.monotonic()
         # The reported native SIGSEGV starts around 25 seconds after installation.
         # A 20-second check could falsely call that variant a surviving launch.
         for delay in (10, 20, 30):
             time.sleep(delay)
-            pid = adb('shell', 'pidof', PACKAGE, check=False).stdout.strip()
+            pid = observe_adb('shell', 'pidof', PACKAGE, timeout=20)
             samples.append({'after_wait_seconds': delay,
                             'elapsed_observation_seconds': round(time.monotonic() - observation_started, 2),
-                            'process_present': bool(pid)})
-        crash = adb('logcat', '-b', 'crash', '-d', '-v', 'brief', check=False).stdout
-        activity = adb('shell', 'dumpsys', 'activity', 'activities', check=False).stdout
-        resumed = [line.strip() for line in activity.splitlines() if PACKAGE in line and ('ResumedActivity' in line or 'topResumedActivity' in line)]
-        output['checks'].append({'attempt': attempt + 1, 'launch_exit_code': started.returncode,
-                                 'launch_result': sanitize(started.stdout), 'samples': samples,
-                                 'resumed_activity': resumed, 'crash_excerpt': sanitize(crash)})
-        adb('shell', 'am', 'force-stop', PACKAGE, check=False)
-    own_crash = any(PACKAGE in c['crash_excerpt'] or 'VerifyError' in c['crash_excerpt'] for c in output['checks'])
-    alive = all(all(s['process_present'] for s in c['samples']) for c in output['checks'])
-    output['classification'] = 'crash' if own_crash else ('process_survived' if alive else 'process_exited')
-    output['functional_tested'] = False
+                            **process_sample(pid)})
+        crash = observe_adb('logcat', '-b', 'crash', '-d', '-v', 'brief', timeout=30)
+        events = observe_adb('logcat', '-b', 'events', '-d', '-v', 'brief', timeout=30)
+        activity = observe_adb('shell', 'dumpsys', 'activity', 'activities', timeout=45)
+        server_after = process_sample(observe_adb('shell', 'pidof', 'system_server', timeout=20))
+        resumed = [line.strip() for line in activity['output'].splitlines() if PACKAGE in line and ('ResumedActivity' in line or 'topResumedActivity' in line)]
+        check = {'attempt': attempt + 1, 'launch_exit_code': started['exit_code'],
+                 'launch_result': sanitize(started['output']), 'samples': samples,
+                 **launch_observation(started),
+                 'activity_probe_succeeded': observed_ok(activity),
+                 'system_server_observations': [server_before, server_after],
+                 'system_server_unchanged': (server_before['process_present'] and server_after['process_present']
+                                             and len(server_before['process_ids']) == 1
+                                             and server_before['process_ids'] == server_after['process_ids']),
+                 'buffers_complete': all(observed_ok(result) for result in [cleared_crash, cleared_events, crash, events]),
+                 'crash_indicators': crash_indicators(crash['output'], events['output']),
+                 'resumed_activity': [sanitize(line) for line in resumed], 'crash_excerpt': sanitize(crash['output'])}
+        check['reset_succeeded'] = observed_ok(observe_adb('shell', 'am', 'force-stop', PACKAGE))
+        check['classification'] = classify_attempt(check)
+        output['checks'].append(check)
+    states = {check['classification'] for check in output['checks']}
+    output['classification'] = next(state for state in [
+        'measurement_incomplete', 'anr', 'crash', 'launch_failed', 'process_exited', 'process_restarted', 'process_survived'
+    ] if state in states)
     return output
 
 
 def run():
     preparation = json.loads((REPORT / 'preparation.json').read_text())
     environment = {key: adb('shell', 'getprop', key).stdout.strip() for key in [
-        'ro.build.version.release', 'ro.build.version.sdk', 'ro.product.cpu.abilist', 'ro.dalvik.vm.native.bridge']}
+        'ro.build.version.release', 'ro.build.version.sdk', 'ro.product.cpu.abilist', 'ro.dalvik.vm.native.bridge', 'ro.hardware']}
+    require_emulator(adb('get-serialno').stdout.strip(), environment['ro.hardware'])
     cases = [('official_splits', sorted((WORK / 'originals').glob('*.apk'))),
              ('resigned_splits', sorted((WORK / 'resigned-splits').glob('*.apk'))),
              ('merged_unpatched', [WORK / 'merged-signed.apk']),
              ('beta2_patched', [WORK / 'patched-signed.apk'])]
     report = {'preparation': preparation, 'environment': environment, 'cases': [],
+              'diagnostic_completion_is_not_runtime_success': True, 'functional_tested': False,
               'scope': 'Installation, first launch and repeat launch, each observed for at least 60 seconds in a clean emulator; no login, payment, VPN traffic or device-stability proof.'}
     for name, files in cases:
         print('LAUNCH', name, flush=True)
@@ -194,7 +300,10 @@ def run():
         (REPORT / 'launches.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps({'case': name, 'classification': result['classification']}), flush=True)
     states = {c['name']: c['classification'] for c in report['cases']}
-    if states['official_splits'] != 'process_survived':
+    incomplete = any(state in {'measurement_incomplete', 'no_launcher'} for state in states.values())
+    if incomplete:
+        verdict = 'environment_or_measurement_incomplete; patched regression not isolated'
+    elif states['official_splits'] != 'process_survived':
         verdict = 'original_did_not_survive; emulator/backend/environment limitation, patched regression not isolated'
     elif states['resigned_splits'] != 'process_survived':
         verdict = 'failure_starts_after_resigning_before_merging_or_patching'
@@ -207,10 +316,13 @@ def run():
     report['verdict'] = verdict
     (REPORT / 'launches.json').write_text(json.dumps(report, indent=2) + '\n')
     print('DIAGNOSIS', verdict, flush=True)
+    # A conclusively observed crash completes this diagnostic job. A broken
+    # measurement does not. Neither exit status certifies functional readiness.
+    return 1 if incomplete else 0
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', choices=['prepare', 'run'])
     arguments = parser.parse_args()
-    prepare() if arguments.stage == 'prepare' else run()
+    raise SystemExit(prepare() if arguments.stage == 'prepare' else run())
