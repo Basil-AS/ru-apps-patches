@@ -20,7 +20,7 @@
 | Ресурсы | 228 532 res/assets entries сохранены относительно patch input; ART profiles учтены отдельно |
 | Merge и DEX | 8 проверок значений ARSC для split merge; 0 удалённых исходных DEX-методов |
 | Происхождение | 15 standalone `31284` + 10 CI `31284` + 1 новый Пэй CI `6716` |
-| Проверки кода | 103 JVM и 56 Python PASS на CI `7252394`; metadata приняты реальным Java-парсером |
+| Проверки кода | 103 JVM и 63 Python PASS на CI `74dd3a6b`; предыдущий `7252394` с 56 Python сохранён как история |
 
 [Общая сводка 26 сборок](apk-build-validation.md) и [машинный отчёт](apk-build-validation.json)
 содержат точные input/output SHA, profiles, signer, bundle/source и validator provenance.
@@ -33,8 +33,12 @@
 В [прямом сравнении](yandex-original-patched-api36.json) оригинал дошёл до `ContainerActivity`
 и экрана первого запуска, а патченный контроль 60 секунд оставался на `SplashActivity`.
 Оба процесса были живы, crash buffers успешно очищены/прочитаны и остались пустыми.
-Это подтверждённая разница запуска; источник различия локализуется отдельными контролями
-подписи, пересборки, permission и выбранных патчей.
+Последующий [контроль без Музыки](weather-resigning-startup.md) воспроизвёл тот же стартовый
+блокер уже на переподписанном оригинале, без патчей и Morphe rebuild. Оригинал достиг
+`ContainerActivity`; все 5104 несигнатурных ZIP entries переподписанного APK, включая 155
+SDK entries в `META-INF`, совпали. Конкретный SDK, проверка сертификата или ответ сервера
+причиной не установлены. Матрица остановилась после двух наблюдений; остальные шесть
+подготовленных кандидатов не запускались. Рабочая модифицированная Погода не заявляется.
 [AppsFlyer no-op proof](weather-appsflyer-callback-audit.md) исключает конкретную гипотезу
 подавленного этим патчем callback в Погоде. AliExpress на realme остаётся нерешённым:
 [Android CI](android-ci-diagnosis.md) ограничен падением самого оригинала в native translation.
@@ -63,7 +67,11 @@
 | [previous-apk-payload-audit.md](previous-apk-payload-audit.md) | Полный не-DEX payload прежних 10 APK, включая пересобранный Пэй |
 | [resource-string-decoding.md](resource-string-decoding.md) | Строгое сопоставление UTF-8/парной CESU-8 формы строк; исправление false positive Whoosh |
 | [yandex-coinstallation-api36.json](yandex-coinstallation-api36.json) | Пять реальных controls совместной установки и отдельное ограниченное наблюдение Splash |
-| [weather-appsflyer-callback-audit.md](weather-appsflyer-callback-audit.md) | В Погоде AppsFlyer отсутствует, выбранный патч завершился no-op; причина Splash не установлена |
+| [weather-resigning-startup.md](weather-resigning-startup.md) | Последний runtime-контроль: оригинал без Музыки достигает Container, переподписанный оригинал без патчей остаётся на Splash |
+| [weather-resigning-startup-api36.json](weather-resigning-startup-api36.json) | Точный sanitized отчёт двух выполненных наблюдений и подготовки восьми кандидатов |
+| [weather-resigning-startup-provenance.json](weather-resigning-startup-provenance.json) | CI run/job/commits, artifact SHA, точные input/output SHA и границы причинного вывода |
+| [weather-resigning-packaging-audit.json](weather-resigning-packaging-audit.json) | Сохранность compressed bytes/flags и 16 KiB native alignment у отдельного локального контроля; это другой APK, не CI runtime-файл |
+| [weather-appsflyer-callback-audit.md](weather-appsflyer-callback-audit.md) | Исторический статический снимок: AppsFlyer отсутствует, выбранный патч завершился no-op |
 | [aliexpress-crash.md](aliexpress-crash.md) | Отдельный анализ AliExpress: исходные splits, merge/re-sign/patch layers и воспроизводимость вылета |
 
 Исследовательские JSON не содержат APK, private keystore, паролей или локальных
@@ -93,7 +101,7 @@
 | Яндекс Электрички **3.75.0** / `35000067` | Базовый профиль; credential permission fix | Наличие Yandex Ads SDK не доказывает безопасный общий ad gate |
 | Яндекс Go **5.98.6** / `30128766` | Базовый профиль; credential permission fix | AppMetrica/Adjust/Yandex Ads presence не означает, что весь SDK можно безопасно удалить; заказ поездки не проверен |
 | Яндекс Погода **25.8.20** / `250080020` | `Disable Yandex Weather ads`; credential permission fix | Старый пользовательский вход; официальный исторический download URL не подтверждён |
-| Яндекс Погода **26.11.32** / `260110032` | Точный современный профиль `Disable Yandex Weather ads`; credential permission fix | Сопоставлена обычная рекламная конфигурация; факт сборки не заменяет проверки разных экранов |
+| Яндекс Погода **26.11.32** / `260110032` | Точный современный профиль `Disable Yandex Weather ads`; credential permission fix | Startup-блокер воспроизведён уже на переподписанном оригинале без патчей; рабочий модифицированный APK и отсутствие рекламы не подтверждены |
 | Яндекс Карты **31.1.5** / `739740290` | `Disable Yandex Maps advert layers`; exact AppsFlyer 7 stopped-state path; credential permission fix | Три обычных ad-layer flags, не все баннеры; AppMetrica/native/серверная логика остаётся отдельной областью проверки |
 
 ### AppsFlyer: исправлена несовместимость нового API
@@ -210,11 +218,13 @@ APK и ключи в этот каталог не помещаются. Для �
 
 ## Дополнительные проверки
 
+- [Последний runtime-контроль Погоды: блокер уже после переподписи](weather-resigning-startup.md).
+- [Последний CI кода: 103 JVM, 63 Python, commit 74dd3a6b](beta3-startup-ci-verification.json).
 - [Погода: потребители рекламных условий и стартовый барьер](weather-ad-gates-consumer-audit.md).
 - [Погода: сохранность AppMetrica callbacks](weather-appmetrica-callback-audit.md).
 - [Погода: сравнение 43 539 конфигураций ресурсов](weather-final-resource-comparison.json).
 - [AliExpress: сохранность payload при контрольной переподписи](aliexpress-resigning-payload-proof.json).
-- [Финальный feature CI: 103 JVM, 56 Python, точные артефакты и дата metadata](beta3-feature-ci-verification.json).
+- [Исторический CI 7252394: 103 JVM, 56 Python, точные артефакты и дата metadata](beta3-feature-ci-verification.json).
 - [Готовые API-клиенты RuStore и Google Play: проверенные ответы и ограничения](store-api-integration.md).
 - [Morphe: исправление beta feed и возврата к 1.4.0](morphe-beta-feed.md).
 - [Firebase и сохранение push consent](firebase-push-regression.md).

@@ -1,6 +1,8 @@
 # Weather 26.11.32: read-only audit of advertising-gate consumers
 
-**The Splash regression remains a release blocker. This audit does not establish its cause.** It excludes several specific mechanisms in the three methods changed by `Disable Yandex Weather ads`. The 26-package-set static build results remain `static_pass`; they do not imply that Weather reaches a usable screen.
+**This is a historical static investigation of the earlier Splash difference.** The [subsequent resigning-only control](weather-resigning-startup.md) reproduced the startup blocker without any patches or Morphe rebuild. Its precise mechanism remains unknown; the other six prepared candidates were not launched after the stopping condition. The experimental beta records Weather 26.11.32 as having unconfirmed modified-app usability.
+
+The findings below are preserved for the exact APKs originally audited. They exclude several specific mechanisms in the three methods changed by `Disable Yandex Weather ads`. The 26-package-set static build results remain `static_pass`; they do not imply that Weather reaches a usable screen.
 
 ## Observed control
 

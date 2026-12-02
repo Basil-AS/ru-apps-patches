@@ -1108,7 +1108,7 @@
           "note": "Requires exact value-flow to supported Map.put/header sinks. SDK presence does not establish a match."
         }
       },
-      "runtime_status": "unverified",
+      "runtime_status": "startup_blocker_reproduced_after_resigning_only_control",
       "exclusions": [
         "Do not use old app-specific ad patches solely because package name matches.",
         "Do not combine APKs from different version codes or certificates."
@@ -1124,6 +1124,14 @@
           ],
           "file": "ru.yandex.weatherplugin-26.11.32.apk"
         }
+      ],
+      "limitations": [
+        "API36 x86_64: original Weather without Music reached ContainerActivity; an unpatched resigned-only control without Music remained on SplashActivity after 60 seconds.",
+        "All 5104 non-signature ZIP entries, including 155 SDK META-INF entries, match the original. No DEX/resource/manifest patch or Morphe rebuild was used in that control.",
+        "The operation boundary is resigning; a specific SDK, certificate check or server response has not been established as the mechanism.",
+        "Six patch-subset/rebuild candidates were prepared but not launched after the stopping condition. Their runtime behaviour remains unverified.",
+        "The six-patch profile previously remained on SplashActivity. A usable modified Weather application, forecast operation, ad suppression, login, SSO and ARM64 stability are not confirmed.",
+        "Latest evidence: weather-resigning-startup.md and weather-resigning-startup-api36.json. Local packaging audit concerns a distinct signed APK, not the executed CI file."
       ]
     },
     {

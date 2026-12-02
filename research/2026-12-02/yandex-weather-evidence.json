@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "analysis_date": "2026-12-02",
-  "status": "static_source_sink_analysis; coinstallation_confirmed; six_patch_profile_startup_difference_observed; ad_functionality_unverified",
+  "status": "static_source_sink_analysis; resigning_alone_blocks_startup_on_API36; specific_mechanism_unknown; ad_functionality_unverified",
   "inputs": [
     {
       "file": "ru.yandex.weatherplugin-26.11.32.apk",
@@ -967,5 +967,64 @@
       "The patched UI dump was unreadable; this does not establish that the screen was blank.",
       "Forecast operation, account login, ads and ARM64-device stability were not verified."
     ]
+  },
+  "latest_android_startup_validation": {
+    "classification": "resigning_alone_blocks_startup",
+    "report": "weather-resigning-startup-api36.json",
+    "report_sha256": "a79d3469e8d75e8d0db5f47b5dfb3caf13ac5fe4e8c55417532503a048f5a79e",
+    "provenance": "weather-resigning-startup-provenance.json",
+    "workflow_url": "https://github.com/Basil-AS/ru-apps-patches/actions/runs/46965801485/job/143766269749",
+    "pull_request_head_commit": "74dd3a6b038a21b6ef29578bc58273a734c313a4",
+    "checkout_merge_commit": "752e89782fc931fc180611dd60e173e2eacddc20",
+    "executed_cases": [
+      {
+        "name": "original_no_music",
+        "apk_sha256": "3688b6b119e4e9e380f2cc7e00b3092e89d37328c19d4ab605baa902d57d9fbf",
+        "startup_outcome": "container_reached",
+        "music_owner_present": false
+      },
+      {
+        "name": "resigned_no_music",
+        "apk_sha256": "d26cac220d92907ff54bff7bd00fad4962dfd2206a02fb2ce0f047297745dffd",
+        "startup_outcome": "splash_persisted",
+        "music_owner_present": false
+      }
+    ],
+    "strict_non_signature_payload": {
+      "scope": "Every non-directory ZIP entry except exact JAR signature filenames; manifest, ARSC, DEX and SDK META-INF included",
+      "original": {
+        "sha256": "e5d635303c5ca06ea7a0fa7c6d16fa71f93990aa013bb469e332ae013aa39c60",
+        "entries": 5104,
+        "sdk_meta_inf_entries": 155
+      },
+      "resigned": {
+        "sha256": "e5d635303c5ca06ea7a0fa7c6d16fa71f93990aa013bb469e332ae013aa39c60",
+        "entries": 5104,
+        "sdk_meta_inf_entries": 155
+      },
+      "identical": true
+    },
+    "prepared_but_not_launched": [
+      "permission_only",
+      "rebuild_only",
+      "without_analytics",
+      "ads_permission",
+      "vpn_permission",
+      "full_profile"
+    ],
+    "operation_boundary": "Startup blocker reproduced after resigning without DEX, resource, manifest or permission patches and without Music.",
+    "specific_mechanism_identified": false,
+    "sdk_certificate_or_server_cause_proven": false,
+    "local_packaging_audit": {
+      "file": "weather-resigning-packaging-audit.json",
+      "local_apk_sha256": "7e9ee2cfe13f0bd794aa2061417358f6929aa7dc95a63a6dd8ebcd669b8e2df9",
+      "is_the_executed_ci_apk": false,
+      "native_entries": 36,
+      "native_offsets_and_16k_alignment_preserved": true
+    },
+    "working_modified_application_confirmed": false,
+    "functional_tested": false,
+    "ads_visual_check": false,
+    "sso_tested": false
   }
 }
