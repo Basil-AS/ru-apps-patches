@@ -1,5 +1,12 @@
 group = "app.template"
 
+// Match the Morphe plugin's Kotlin/JVM target when compiling Java test sources.
+// Otherwise the JDK 21 runner supplies source=21 while the plugin sets target=11.
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
 patches {
     about {
         name = "RU Apps Patches"
@@ -15,6 +22,11 @@ patches {
 // Separate configuration so gson is available at runtime for the
 // generatePatchesList task but never bundled into the APK.
 val patchListGeneratorClasspath = configurations.create("patchListGeneratorClasspath")
+
+// Compile the actual injected Java helper in the existing JVM regression task.
+// Android API doubles live exclusively under src/test/java; neither the doubles
+// nor test dependencies are part of the privacy extension or patch bundle.
+sourceSets["test"].java.srcDir(rootProject.file("extensions/privacy/src/main/java"))
 
 dependencies {
     compileOnly(libs.gson)
