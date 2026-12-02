@@ -1,23 +1,47 @@
 # Исследование APK и точные beta-профили — 2026-12-02
 
-**19 пользовательских APK разобраны целиком как архивы/manifest/DEX/native entries;
-они образуют 15 пакетов и 16 сочетаний package/versionCode.** МТС и Сбер были
-присланы только как ARM64 config splits. Недостающие точные base и configs
-получены из официального RuStore; повторно скачанные ARM64 файлы совпали с
-пользовательскими по SHA-256. В результате доступны 16 полных входных наборов,
-состоящих из 23 разных файлов (6 дополнительных загрузок включают 2 совпадающих
-пользовательских split).
+**Итоговый статический корпус: 26 наборов package/versionCode, 25 пакетов,
+43 уникальных исходных APK и 26 подписанных результатов с `static_pass`.**
+Подтверждена сохранность файлов и структуры в описанной области проверки.
+Рабочие экраны, авторизация, платежи, push и поведение с VPN требуют отдельных испытаний.
 
-Это исследование и набор **экспериментальных** профилей. Static pass, APK
-signature verification, запуск приложения и полноценный функциональный результат
-учитываются отдельно. Ни число SDK-классов, ни наличие метода, ни успешная
-сборка не обозначают «всё работает». Mir Pay особенно ограничен защищённым
-native ядром; для банковских операций такой вывод недопустим по одному DEX.
+Новый набор начался с 19 пользовательских вложений: 15 пакетов, 16 версий.
+МТС и Сбер были присланы только как ARM64 config splits. Точные недостающие base/configs
+получены из официального RuStore; повторно скачанные ARM64 файлы совпали с присланными по SHA.
+Полные новые комплекты содержат 23 уникальных файла. К ним добавлены 10 прежних наборов
+из 20 исходных файлов. Две версии Погоды учтены отдельно.
+
+## Подтверждённый итог beta.3
+
+| Область | Результат |
+|---|---|
+| Полный не-DEX payload | 249 199 исходных ZIP entries; 19 538/19 538 дополнительных файлов SDK сохранены, необъяснённых изменений нет |
+| Native | 1069 entries `lib/<ABI>/*.so` сохранены побайтово |
+| Ресурсы | 228 532 res/assets entries сохранены относительно patch input; ART profiles учтены отдельно |
+| Merge и DEX | 8 проверок значений ARSC для split merge; 0 удалённых исходных DEX-методов |
+| Происхождение | 15 standalone `31284` + 10 CI `31284` + 1 новый Пэй CI `6716` |
+| Проверки кода | 103 JVM и 52 Python PASS на CI `6716`; текущий локальный прогон — 56 Python PASS; GitHub CI дополнения ожидается |
+
+[Общая сводка 26 сборок](apk-build-validation.md) и [машинный отчёт](apk-build-validation.json)
+содержат точные input/output SHA, profiles, signer, bundle/source и validator provenance.
+[Аудит новых 16 APK](apk-payload-audit.md) и [прежних 10 APK](previous-apk-payload-audit.md)
+проверяют весь учитываемый ZIP payload, включая корневые SDK resources и `META-INF/services`.
+Исходные методы не удалены; полная семантическая идентичность финального `resources.arsc`
+и успешная проверка Android runtime verifier этим результатом не заявляются.
+
+На API 36 прошли пять [контролей совместной установки Погоды и оригинальной Музыки](yandex-install-conflict.md).
+Процесс патченной Погоды наблюдался 60 секунд, но оставался на `SplashActivity`.
+Контрольный запуск оригинала добавлен в сценарий; результат сравнения ещё ожидается.
+[AppsFlyer no-op proof](weather-appsflyer-callback-audit.md) исключает конкретную гипотезу
+подавленного этим патчем callback в Погоде. AliExpress на realme остаётся нерешённым:
+[Android CI](android-ci-diagnosis.md) ограничен падением самого оригинала в native translation.
 
 ## Где находятся результаты
 
 | Материал | Что он доказывает |
 |---|---|
+| [apk-build-validation.md](apk-build-validation.md) | Все 26 актуальных сборок, 43 исходника, точные profiles и происхождение 15+10+1 |
+| [previous-patch-profiles.json](previous-patch-profiles.json) | Профили прежних десяти наборов, включая новый Пэй |
 | [apk-inventory.json](apk-inventory.json.gz) | Каждый входной файл: SHA, размер, package/version/code, split, SDK levels, manifest, permissions/components, DEX/native SHA, ELF ABI, извлечённые сертификаты и отдельное поле signature verification |
 | [corpus.md](corpus.md) | Детальный разбор Ozon, Ozon Bank, 2GIS, Госуслуг, Mir Pay, Сбера, ВТБ, МТС и МегаФона; ограничения безопасного патчинга |
 | [corpus-evidence.json](corpus-evidence.json.gz) | SDK presence и точные caller/callee references для всех 16 base APK, выбранные тела методов, native loader sites, привязка к SHA |
@@ -33,6 +57,10 @@ native ядром; для банковских операций такой вы�
 | [android-ci-diagnosis.md](android-ci-diagnosis.md) | Реальные API 30/36 install/launch observations: исходный AliExpress также падает в среде native translation |
 | [ci-local-build-comparison.md](ci-local-build-comparison.md) | Сравнение CI и standalone MPP: 2787 DEX методов без различий, совпадающие catalogue и extensions; отдельные metadata/ZIP отличия |
 | [apk-payload-audit.md](apk-payload-audit.md) | Полный не-DEX payload всех 16 APK, включая ранее не охваченные SDK resources и META-INF/services |
+| [previous-apk-payload-audit.md](previous-apk-payload-audit.md) | Полный не-DEX payload прежних 10 APK, включая пересобранный Пэй |
+| [resource-string-decoding.md](resource-string-decoding.md) | Строгое сопоставление UTF-8/парной CESU-8 формы строк; исправление false positive Whoosh |
+| [yandex-coinstallation-api36.json](yandex-coinstallation-api36.json) | Пять реальных controls совместной установки и отдельное ограниченное наблюдение Splash |
+| [weather-appsflyer-callback-audit.md](weather-appsflyer-callback-audit.md) | В Погоде AppsFlyer отсутствует, выбранный патч завершился no-op; причина Splash не установлена |
 | [aliexpress-crash.md](aliexpress-crash.md) | Отдельный анализ AliExpress: исходные splits, merge/re-sign/patch layers и воспроизводимость вылета |
 
 Исследовательские JSON не содержат APK, private keystore, паролей или локальных
@@ -92,7 +120,7 @@ collection flags и другие отдельно подтверждённые S
 
 ### Установка Яндекса рядом с оригинальными приложениями
 
-В семи Yandex APK проверена собственная декларация
+В восьми версиях семи Yandex-пакетов, включая Пэй 0.248.2, проверена собственная декларация
 `com.yandex.permission.READ_CREDENTIALS` с `signature` protection level.
 После переподписи этот общий permission name может конфликтовать с уже
 установленным оригинальным приложением. `Fix Yandex credential permission conflict`
@@ -100,6 +128,9 @@ collection flags и другие отдельно подтверждённые S
 component/provider access gates сохраняются. Новая подпись не приобретает
 права оригинальной и не получает обещание работающего межприложенного SSO.
 Требование удалять Метро не используется как способ обхода конфликта.
+Пэй пересобран с CI bundle `6716`, permission fix и проверками payload; актуальный SHA
+зафиксирован в [общем отчёте](apk-build-validation.md). Пять controls на API 36
+подтвердили установку Погоды рядом с Музыкой, а остальные сочетания требуют отдельных проверок.
 
 ## Проверки сборочного пути
 
@@ -139,7 +170,7 @@ Firebase collection policy, от которой FCM может наследов�
   выбранном патче; удаление без этого патча и изменение другой declaration
   проверено и отклоняется.
 
-Для четырёх split-наборов (МТС, Ozon, Госуслуги, Сбер) пересечений native/res/assets
+Для четырёх новых split-наборов (МТС, Ozon, Госуслуги, Сбер) пересечений native/res/assets
 paths между частями не обнаружено. Контроль исходных частей относительно merged
 APK нужен отдельно от сравнения merged → patched, иначе ошибка merge могла бы
 стать незаметной «нормой» для дальнейших проверок.
@@ -153,6 +184,9 @@ merger удалил эту manifest-запись. Иные исчезнувши�
 конфигурации: conflicts/changed/added = 0, пропал только этот индекс splits.
 Все native и остальные res/assets сохранили байты; проверка отклонила
 искусственное удаление другой native library и другого resource entry.
+Итоговый корпус включает восемь split merges: четыре новых и четыре из прежнего набора.
+Для Whoosh исправлено декодирование строк без разрешения иных значений;
+[точное доказательство StringPool](resource-string-decoding.md).
 
 ## Как читать уровень готовности
 
@@ -173,7 +207,21 @@ APK и ключи в этот каталог не помещаются. Для �
 
 ## Дополнительные проверки
 
+- [Morphe: исправление beta feed и возврата к 1.4.0](morphe-beta-feed.md).
 - [Firebase и сохранение push consent](firebase-push-regression.md).
 - [Штатный CI и сопоставление локального toolchain](ci-local-build-comparison.md).
 - [AliExpress: диагностика установки и запуска на API 30/36](android-ci-diagnosis.md).
 - [Профили повторной сборки предыдущих десяти приложений](previous-patch-profiles.json).
+
+## Предыдущие десять наборов и публичная граница
+
+Авито, Т-Банк, Whoosh, VK Видео, Пэй, Звук, Альфа-Банк, AliExpress, Билайн и Wildberries
+пересобраны с актуальными явными профилями; все десять прошли static и полный payload audit.
+VK Видео использует только четыре общих патча: native bypass не выбран, native bytes сохранены.
+Яндекс Пэй в итоговых доказательствах — только новая сборка `6716` с исправлением permission.
+Исторические receipts не переименованы в результат нового release bundle.
+
+Публичный prerelease ограничен пятью файлами: `.mpp`, `patches-list.json`, `patches-bundle.json`,
+`beta-status.md`, `SHA256SUMS`. Эти исследования и исходный код доступны в репозитории; APK,
+ключи и необезличенные логи в публичные artifacts не включаются. Идеи и конкретные проблемы
+принимаются в [Issues](https://github.com/Basil-AS/ru-apps-patches/issues).

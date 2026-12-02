@@ -1,4 +1,6 @@
+import json
 import unittest
+from unittest.mock import patch
 import yandex_install_smoke as smoke
 
 
@@ -31,6 +33,56 @@ class YandexInstallSmokeTest(unittest.TestCase):
         native = smoke.crash_indicators('pid: 123 >>> ' + smoke.WEATHER + ' <<<\nsignal 11 (SIGSEGV), libnative.so')
         self.assertTrue(native['weather_named'])
         self.assertEqual(native['signals'], ['SIGSEGV'])
+
+    def test_ui_report_keeps_fixed_categories_without_exporting_account_text(self):
+        xml = '<hierarchy><node package="ru.yandex.weatherplugin" text="Продолжить" />' \
+              '<node package="ru.yandex.weatherplugin" text="person@example.test" content-desc="Private city" />' \
+              '<node package="com.android.permissioncontroller" text="Allow location" /></hierarchy>'
+        report = smoke.summarize_ui(xml)
+        self.assertIn('continue_or_start', report['label_categories'])
+        self.assertIn('location_permission', report['label_categories'])
+        self.assertTrue(report['system_permission_nodes_present'])
+        serialized = json.dumps(report)
+        for value in ['person@', 'Private city', 'Продолжить', 'Allow location']:
+            self.assertNotIn(value, serialized)
+
+    def test_matching_splash_processes_do_not_establish_functional_readiness(self):
+        splash = {'classification': 'process_survived_60_seconds',
+                  'foreground_components': [smoke.WEATHER + '/.ui.common.activity.SplashActivity']}
+        comparison = smoke.compare_launches(splash, splash)
+        self.assertTrue(comparison['both_processes_survived_60_seconds'])
+        self.assertTrue(comparison['same_foreground_components'])
+        self.assertFalse(comparison['functional_readiness_established'])
+        failed = smoke.compare_launches(splash, {'classification': 'crash_observed'})
+        self.assertFalse(failed['both_processes_survived_60_seconds'])
+        self.assertFalse(failed['same_foreground_components'])
+
+    def test_failed_crash_reset_or_read_cannot_establish_a_launch_verdict(self):
+        for clear_code, read_code, expected in [
+            (1, 0, 'environment_or_observation_incomplete'),
+            (0, 1, 'environment_or_observation_incomplete'),
+            (0, 0, 'crash_observed'),
+        ]:
+            with self.subTest(clear_code=clear_code, read_code=read_code):
+                def fake_adb(*args, **kwargs):
+                    result = {'exit_code': 0, 'timeout': False, 'output': ''}
+                    if args[:4] == ('shell', 'cmd', 'package', 'resolve-activity'):
+                        result['output'] = smoke.WEATHER + '/.ui.common.activity.SplashActivity\n'
+                    elif args == ('logcat', '-b', 'crash', '-c'):
+                        result['exit_code'] = clear_code
+                    elif args[:4] == ('logcat', '-b', 'crash', '-d'):
+                        result.update(exit_code=read_code, output='Process: ' + smoke.WEATHER + ', PID: 123\n')
+                    elif args[:2] == ('shell', 'pidof'):
+                        result['output'] = '123\n'
+                    return result
+                with patch.object(smoke, 'adb', side_effect=fake_adb), \
+                     patch.object(smoke, 'visible_ui', return_value={'classification': 'not_observed'}), \
+                     patch.object(smoke.time, 'sleep'), \
+                     patch.object(smoke.time, 'monotonic', side_effect=[0, 10.06, 30.11, 60.17]):
+                    report = smoke.launch_weather()
+                self.assertEqual(report['classification'], expected)
+                self.assertEqual(report['crash_buffer']['cleared'], clear_code == 0)
+                self.assertEqual(report['crash_buffer']['read_succeeded'], read_code == 0)
 
 
 if __name__ == '__main__':

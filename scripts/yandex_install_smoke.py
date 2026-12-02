@@ -13,6 +13,7 @@ import secrets
 import shutil
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 
 from android_smoke import MORPHE_SHA, MORPHE_URL, command, download, payload_sha, sha
 
@@ -29,6 +30,16 @@ VENDOR_CERT = 'aca405ded8b25cb2e8c6da69425d2b4307d087c1276fc06ad5942731ccc51dba'
 PATCHES = ['Disable AppsFlyer', 'Disable analytics libraries', 'Spoof VPN status',
            'Spoof VPN telemetry field', 'Disable Yandex Weather ads',
            'Fix Yandex credential permission conflict']
+UI_LABEL_CATEGORIES = {
+    'privacy_or_terms': r'политик[а-я]* конфиденциальности|пользовательск[а-я]* соглашени[а-я]*|privacy|terms|consent',
+    'accept_or_agree': r'принять|согласен|согласна|соглашаюсь|accept|agree',
+    'continue_or_start': r'продолжить|начать|далее|continue|get started|\bnext\b',
+    'location_permission': r'геопозиц|местоположени|location|precise',
+    'permission_choice': r'разрешить|не разрешать|только в этот раз|allow|deny|only this time',
+    'loading': r'загрузк|загружа|подождите|loading|please wait',
+    'connection_or_retry': r'нет интернета|нет соединения|не удалось|попробовать снова|повторить|try again|retry|no internet|network error',
+    'forecast_content': r'прогноз|ощущается|осадки|влажность|forecast|feels like|precipitation|humidity',
+}
 
 
 def save(name, value):
@@ -184,13 +195,46 @@ def crash_indicators(text):
             'system_died': 'DeadSystemException' in text or 'Process: system_server' in text}
 
 
+def summarize_ui(xml):
+    """Export only fixed categories/counts, never arbitrary screen text or IDs."""
+    nodes = list(ET.fromstring(xml).iter('node'))
+    labels = [node.get(key, '') for node in nodes for key in ['text', 'content-desc'] if node.get(key)]
+    text = '\n'.join(labels).casefold()
+    packages = {node.get('package') for node in nodes}
+    return {'classification': 'captured', 'node_count': len(nodes), 'label_count': len(labels),
+            'label_categories': sorted(name for name, pattern in UI_LABEL_CATEGORIES.items()
+                                       if re.search(pattern, text)),
+            'weather_nodes_present': WEATHER in packages,
+            'system_permission_nodes_present': bool(packages & {
+                'com.android.permissioncontroller', 'com.google.android.permissioncontroller'}),
+            'arbitrary_text_exported': False}
+
+
+def visible_ui():
+    path = '/data/local/tmp/yandex-diagnosis-window.xml'
+    adb('shell', 'rm', '-f', path, timeout=10)
+    try:
+        dumped = adb('shell', 'uiautomator', 'dump', '--compressed', path, timeout=30)
+        if dumped['exit_code'] or dumped['timeout']:
+            return {'classification': 'dump_unavailable', 'timeout': dumped['timeout']}
+        content = adb('shell', 'cat', path, timeout=10)
+        if content['exit_code'] or content['timeout']:
+            return {'classification': 'dump_unreadable', 'timeout': content['timeout']}
+        try:
+            return summarize_ui(content['output'])
+        except ET.ParseError:
+            return {'classification': 'dump_invalid_xml'}
+    finally:
+        adb('shell', 'rm', '-f', path, timeout=10)
+
+
 def launch_weather():
     resolved = adb('shell', 'cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.MAIN',
                    '-c', 'android.intent.category.LAUNCHER', WEATHER)
     components = [line.strip() for line in resolved['output'].splitlines() if line.strip().startswith(WEATHER + '/')]
     if not components:
         return {'classification': 'launcher_unresolved', 'functional_tested': False}
-    adb('logcat', '-b', 'crash', '-c')
+    cleared = adb('logcat', '-b', 'crash', '-c')
     started = adb('shell', 'am', 'start', '-W', '-n', components[-1], timeout=120)
     samples = []
     observation_started = time.monotonic()
@@ -201,22 +245,59 @@ def launch_weather():
                         'process_present': pid['exit_code'] == 0 and bool(pid['output'].strip())})
     crash = adb('logcat', '-b', 'crash', '-d', '-v', 'brief', timeout=30)
     activity = adb('shell', 'dumpsys', 'activity', 'activities', timeout=45)
+    crash_buffer = {'cleared': cleared['exit_code'] == 0 and not cleared['timeout'],
+                    'clear_exit_code': cleared['exit_code'], 'clear_timeout': cleared['timeout'],
+                    'read_succeeded': crash['exit_code'] == 0 and not crash['timeout'],
+                    'read_exit_code': crash['exit_code'], 'read_timeout': crash['timeout']}
     indicators = crash_indicators(crash['output'])
     resumed = [line.strip() for line in activity['output'].splitlines()
                if WEATHER in line and ('ResumedActivity' in line or 'topResumedActivity' in line)]
-    if indicators['weather_named']:
+    # The same package is launched twice. A failed reset could leave an earlier
+    # variant's crash in the buffer, so it must not establish a new crash verdict.
+    if not crash_buffer['cleared'] or not crash_buffer['read_succeeded']:
+        state = 'environment_or_observation_incomplete'
+    elif indicators['weather_named']:
         state = 'crash_observed'
-    elif indicators['system_died'] or crash['timeout'] or activity['timeout']:
+    elif indicators['system_died'] or activity['timeout'] or activity['exit_code'] != 0:
         state = 'environment_or_observation_incomplete'
     elif started['exit_code'] == 0 and not started['timeout'] and all(s['process_present'] for s in samples):
         state = 'process_survived_60_seconds'
     else:
         state = 'launch_failed_or_process_exited'
+    ui = visible_ui()
     adb('shell', 'am', 'force-stop', WEATHER)
     return {'classification': state, 'launch': public_result(started), 'samples': samples,
             'resumed_activity': [sanitized(line, 1000) for line in resumed],
+            'foreground_components': sorted(set(re.findall(re.escape(WEATHER) + r'/[A-Za-z0-9_.$]+', '\n'.join(resumed)))),
+            'visible_ui': ui,
+            'crash_buffer': crash_buffer,
             'crash_indicators': indicators, 'functional_tested': False,
             'ads_visual_check': False, 'sso_tested': False}
+
+
+def observe_launch():
+    try:
+        return launch_weather()
+    except Exception as error:
+        return {'classification': 'observation_failed',
+                'error': sanitized(str(error), 1500), 'functional_tested': False}
+
+
+def compare_launches(original, patched):
+    original_components = original.get('foreground_components', [])
+    patched_components = patched.get('foreground_components', [])
+    return {'original_classification': original['classification'],
+            'patched_classification': patched['classification'],
+            'same_launch_classification': original['classification'] == patched['classification'],
+            'both_processes_survived_60_seconds': all(record['classification'] == 'process_survived_60_seconds'
+                                                     for record in [original, patched]),
+            'same_foreground_components': bool(original_components) and original_components == patched_components,
+            'original_foreground_components': original_components,
+            'patched_foreground_components': patched_components,
+            'original_ui': original.get('visible_ui', {'classification': 'not_observed'}),
+            'patched_ui': patched.get('visible_ui', {'classification': 'not_observed'}),
+            'functional_readiness_established': False,
+            'scope': 'Original and patched launch observations in the same emulator; UI categories are hints, not proof of working forecast screens or ad suppression.'}
 
 
 def run():
@@ -231,8 +312,9 @@ def run():
     if not serial.startswith('emulator-') or environment['ro.hardware'] not in ['ranchu', 'ranchu64', 'goldfish']:
         raise ValueError('Refusing to uninstall applications outside an Android emulator')
     report = {'schema_version': 1, 'preparation': preparation, 'environment': environment, 'cases': [],
-              'coinstall_verdict': 'not_completed', 'launch': {'classification': 'not_attempted'},
-              'scope': 'Installer permission ownership and a separate 60-second Weather process observation; no login, SSO, payment or all-screen ad verification.'}
+              'coinstall_verdict': 'not_completed', 'original_launch': {'classification': 'not_attempted'},
+              'launch': {'classification': 'not_attempted'},
+              'scope': 'Installer permission ownership and separate original/patched 60-second Weather process observations; no login, SSO, payment or all-screen ad verification.'}
     save('coinstallation.json', report)
     original_server = adb('shell', 'pidof', 'system_server')['output'].strip()
     service = adb('shell', 'service', 'check', 'package')
@@ -267,6 +349,10 @@ def run():
     for name, args, expected in sequence:
         if not step(name, args, expected):
             return 1
+        if name == 'install_original_weather_with_same_vendor_certificate':
+            report['original_launch'] = observe_launch()
+            save('coinstallation.json', report)
+            print(json.dumps({'original_launch_classification': report['original_launch']['classification']}), flush=True)
     report['coinstall_verdict'] = 'confirmed_conflict_and_patched_coinstallation'
     report['sso_restored'] = False
     for package in [MUSIC, WEATHER]:
@@ -275,11 +361,8 @@ def run():
             for line in metadata['output'].splitlines()
             if any(field in line for field in ['primaryCpuAbi=', 'secondaryCpuAbi=', 'versionCode=', 'versionName=', 'installed='])]
     save('coinstallation.json', report)
-    try:
-        report['launch'] = launch_weather()
-    except Exception as error:
-        report['launch'] = {'classification': 'observation_failed',
-                            'error': sanitized(str(error), 1500), 'functional_tested': False}
+    report['launch'] = observe_launch()
+    report['launch_comparison'] = compare_launches(report['original_launch'], report['launch'])
     save('coinstallation.json', report)
     print(json.dumps({'coinstall_verdict': report['coinstall_verdict'],
                       'separate_launch_classification': report['launch']['classification']}), flush=True)

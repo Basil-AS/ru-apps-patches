@@ -8,13 +8,6 @@ on:
       - "scripts/android_smoke.py"
       - "scripts/yandex_install_smoke.py"
       - "scripts/java/ApkInspection.java"
-  push:
-    branches: ['fix/apk-corpus-beta3']
-    paths:
-      - '.github/workflows/android-smoke.yml'
-      - 'scripts/android_smoke.py'
-      - 'scripts/yandex_install_smoke.py'
-      - 'scripts/java/ApkInspection.java'
 
 permissions:
   contents: read

@@ -1,31 +1,55 @@
 # RU Apps Patches — beta
 
 Экспериментальные патчи [Morphe](https://morphe.software) для Android-приложений.
-**Стабильная работа приложений пока не подтверждена.** Успешные сборка `.mpp`, применение патча,
-подпись APK и запуск — разные этапы проверки. Поддержка указывается для конкретного APK и набора патчей.
+**Стабильная работа приложений пока не подтверждена.** Для каждого результата отдельно фиксируются
+исходный APK, выбранные патчи, статические проверки и наблюдения на Android.
 
-## Текущий статус
+## Пакет 1.5.0-beta.3
 
-[Статус beta и результаты проверок](docs/ru/beta-status.md) — единственная текущая сводка.
-Отчёты за октябрь сохранены как архив; они не подтверждают работоспособность новых сборок.
-Релиз `v1.4.0` также исторический: его наличие в GitHub Latest не является рекомендацией стабильной версии.
+Подготовлены **26 подписанных результатов для 25 пакетов из 43 уникальных исходных APK**.
+Все 26 получили `static_pass`. Это проверка сборки и сохранности файлов; функциональная
+готовность приложений остаётся предметом отдельных испытаний.
+[Полная сводка beta](docs/ru/beta-status.md) и
+[доказательства по всем 26 наборам](research/2026-12-02/apk-build-validation.md).
 
-Публично распространяются только `.mpp`, исходный код, metadata и хеши.
-Исходные и пропатченные APK в репозиторий, Issues, Actions artifacts и Releases не загружаются.
+| Проверка | Подтверждённый результат |
+|---|---|
+| Полный не-DEX ZIP payload | Проверены 249 199 исходных entries; все 19 538 дополнительных файлов SDK сохранены. Аудиты [16 новых](research/2026-12-02/apk-payload-audit.md) и [10 прежних](research/2026-12-02/previous-apk-payload-audit.md) APK |
+| Native и ресурсы | 1069 native entries сохранены побайтово; 228 532 res/assets entries сохранены относительно patch input с отдельно учтёнными ART profiles |
+| Split merge и DEX | 8 merge-проверок значений ресурсов; 0 удалённых исходных DEX-методов. [StringPool и Whoosh](research/2026-12-02/resource-string-decoding.md) |
+| Происхождение APK | 15 standalone `31284`, 10 CI `31284`, 1 новый Яндекс Пэй CI `6716`; точные SHA сохранены |
+
+На Android 16 / API 36 прошли пять контролей совместной установки оригинальной Музыки и
+переподписанной Погоды. Процесс Погоды наблюдался 60 секунд, но оставался на `SplashActivity`.
+Рабочий прогноз и отсутствие рекламы этим запуском не подтверждены; сравнение с запуском
+оригинала ожидается. [Протокол совместной установки](research/2026-12-02/yandex-install-conflict.md).
+**Падение AliExpress на телефоне пользователя остаётся нерешённым**;
+[контрольные запуски](research/2026-12-02/android-ci-diagnosis.md) ограничены native-трансляцией эмулятора.
+
+Код commit `6716` прошёл **103 JVM-теста и 52 Python-теста** в CI.
+После дополнения Android-диагностики и исправления beta feed локально прошли **56 Python-тестов**;
+GitHub CI для этих дополнений запускается отдельно. [Исследования и границы результата](research/2026-12-02/README.md).
+
+Кандидат к публикации: [Пакет 1.5.0-beta.3](https://github.com/Basil-AS/ru-apps-patches/releases/tag/v1.5.0-beta.3).
+Публичный prerelease должен содержать ровно пять файлов: `.mpp`, `patches-list.json`,
+`patches-bundle.json`, `beta-status.md`, `SHA256SUMS`. APK, signing keys и необезличенные логи
+в публичный GitHub не загружаются. Октябрьские отчёты и прежние релизы сохраняются как архив.
 
 ## Получить тестовую сборку
 
 1. Добавьте [источник RU Apps Patches](https://morphe.software/add-source?github=Basil-AS/ru-apps-patches).
-2. В настройках этого источника включите **Pre-release patches** и обновите источник.
-3. Проверьте, что загружена версия `1.5.0-beta.*`, а выбранный APK совпадает с декларацией нужного патча.
+2. В карточке **RU Apps Patches** включите **Pre-release patches** и нажмите **Update**. Общий переключатель обновлений Morphe относится к самому менеджеру.
+3. Проверьте версию `1.5.0-beta.3`; включите **Experimental app versions**, если этот пункт показан. Выбранный APK должен совпадать с декларацией нужного патча.
    Сверьте версию и набор патчей с [таблицей проверок](docs/ru/beta-status.md).
 4. Выбирайте небольшой набор патчей в Expert mode. Экспериментальные патчи по умолчанию выключены.
 
 Beta публикуется отдельным GitHub prerelease после тестов. Релиз использует проверенный CI artifact
 без пересборки; стабильный релиз автоматически не создаётся.
-Morphe получает prerelease metadata из ветки `dev`. Также доступен прямой beta feed:
-[`beta/patches-bundle.json`](https://raw.githubusercontent.com/Basil-AS/ru-apps-patches/beta/patches-bundle.json).
-Он обновляется после успешной публикации. Подробности установки и split APK: [инструкция](docs/ru/usage.md).
+Morphe получает prerelease metadata из
+[`dev/patches-bundle.json`](https://raw.githubusercontent.com/Basil-AS/ru-apps-patches/dev/patches-bundle.json).
+Feed обновляется после успешной публикации. **Видите 1.4.0 при включённом prerelease?**
+В beta.1/beta.2 найден несовместимый формат даты в metadata; генератор beta.3 исправлен.
+[Точная инструкция, прямой URL и локальный импорт MPP](docs/ru/usage.md).
 Оригинальные версии для тестового профиля: [ссылки на скачивание и SHA-256](docs/ru/apk-sources.md).
 
 Профили beta включают маскировку локальных VPN-признаков по методологии
@@ -33,22 +57,23 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 проверенные сравнения и отдельные поля телеметрии. [Границы защиты и проверки](docs/ru/vpn-appprism.md).
 Отсутствие VPN-признака в локальном API не гарантирует, что сервер приложения не распознает адрес VPN.
 
-Подготовлен [кандидат beta.3](docs/ru/beta-status.md) по новому набору APK: точечные рекламные профили Погоды, Почты, Карт и Ozon, дополнительные VPN-проверки и диагностика вылета AliExpress. [Подробные исследования всех APK](research/2026-12-02/README.md).
-
 ## Bugs и Ideas
 
-- [Сообщить об ошибке](https://github.com/Basil-AS/ru-apps-patches/issues/new?template=bug_report.yml): APK package/versionCode, источник и SHA-256, ABI, Android, версия Morphe и список патчей, лог ошибки.
+- [Сообщить об ошибке](https://github.com/Basil-AS/ru-apps-patches/issues/new?template=bug_report.yml): package/versionCode, источник и SHA-256 APK, ABI, Android, версия Morphe, выбранные патчи и обезличенный лог ошибки.
 - [Предложить идею](https://github.com/Basil-AS/ru-apps-patches/issues/new?template=feature_request.yml): приложение и конкретный сценарий.
+- [Общее обсуждение beta — #46](https://github.com/Basil-AS/ru-apps-patches/issues/46).
 
 Пожалуйста, не прикладывайте APK, ключи подписи, токены, персональные данные или полные логи аккаунта.
 
 ## Каталог патчей
 
-Каталог генерируется из собранного `.mpp`. Ограничения версий приводятся для каждого патча отдельно;
-они описывают выбор патча и не заменяют проверку на устройстве.
+Каталог ниже обновлён из проверенного CI bundle commit `6716`, включая точный target Яндекс Пэй.
+Ограничения приводятся для каждого патча отдельно; они описывают выбор патча и не заменяют
+проверку на устройстве. Общие патчи могут законно завершаться без изменения отсутствующего SDK:
+[пример AppsFlyer в Погоде](research/2026-12-02/weather-appsflyer-callback-audit.md).
 
 <!-- PATCHES_START -->
-**Bundle `1.5.0-beta.3` — beta.** 95 определений патчей; 193 строк применения по пакетам. Это не число проверенных APK.
+**Bundle `1.5.0-beta.3` — beta.** 95 определений патчей; 194 строк применения по пакетам. Это не число проверенных APK.
 
 Версии ниже — ограничения выбора патча. Они не подтверждают установку, запуск или отсутствие рекламы.
 Результаты реальных проверок: [статус beta](docs/ru/beta-status.md).
@@ -416,13 +441,14 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 </details>
 
 <details>
-<summary>Yandex Pay — com.yandex.bank (3)</summary>
+<summary>Yandex Pay — com.yandex.bank (4)</summary>
 
 | Патч / ID | Включён по умолчанию | Декларированные версии и versionCode | Назначение |
 |---|---|---|---|
 | **Disable analytics libraries**<br>`shared:disable-analytics-libraries` | Нет (opt-in) | `0.243.0` (ARM64_V8A: 11920, ARMEABI_V7A: 11920, X86: 11920, X86_64: 11920) — experimental<br>`0.248.2` (ARM64_V8A: 12255, ARMEABI_V7A: 12255, X86: 12255, X86_64: 12255) — experimental; Android API ≥ 26 | Disables analytics event submission while preserving AppMetrica initialization and callback APIs. Experimental; app behaviour requires device verification. |
 | **Disable analytics manifest components**<br>`shared:disable-analytics-manifest-components` | Нет (opt-in) | `0.243.0` (ARM64_V8A: 11920, ARMEABI_V7A: 11920, X86: 11920, X86_64: 11920) — experimental | Optional removal of tracking entry points. Preserves AppMetrica lifecycle components needed by SDK initialization. |
 | **Disable AppsFlyer**<br>`shared:disable-appsflyer` | Нет (opt-in) | `0.243.0` (ARM64_V8A: 11920, ARMEABI_V7A: 11920, X86: 11920, X86_64: 11920) — experimental<br>`0.248.2` (ARM64_V8A: 12255, ARMEABI_V7A: 12255, X86: 12255, X86_64: 12255) — experimental; Android API ≥ 26 | Disables legacy AppsFlyer SDK start() and install-referrer entry points. For the fingerprinted AppsFlyer 7 build in Yandex Maps 31.1.5, forces the SDK stopped state while preserving initialization, session state and the original request error callbacks. Experimental. |
+| **Fix Yandex credential permission conflict**<br>`shared:fix-yandex-credential-permission-conflict` | Нет (opt-in) | `0.248.2` (ARM64_V8A: 12255, ARMEABI_V7A: 12255, X86: 12255, X86_64: 12255) — experimental; Android API ≥ 26 | Removes only this APK's duplicate signature READ_CREDENTIALS declaration so a re-signed Yandex app can coexist with stock Yandex apps. Preserves permission requests and component protection. Does not restore cross-app SSO or the vendor signing identity. Experimental. |
 
 </details>
 
