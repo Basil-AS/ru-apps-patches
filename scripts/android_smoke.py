@@ -155,10 +155,15 @@ def launch_case(name, files):
     for attempt in range(2):
         started = adb('shell', 'am', 'start', '-W', '-n', component, check=False)
         samples = []
-        for delay in (5, 15):
+        observation_started = time.monotonic()
+        # The reported native SIGSEGV starts around 25 seconds after installation.
+        # A 20-second check could falsely call that variant a surviving launch.
+        for delay in (10, 20, 30):
             time.sleep(delay)
             pid = adb('shell', 'pidof', PACKAGE, check=False).stdout.strip()
-            samples.append({'after_wait_seconds': delay, 'process_present': bool(pid)})
+            samples.append({'after_wait_seconds': delay,
+                            'elapsed_observation_seconds': round(time.monotonic() - observation_started, 2),
+                            'process_present': bool(pid)})
         crash = adb('logcat', '-b', 'crash', '-d', '-v', 'brief', check=False).stdout
         activity = adb('shell', 'dumpsys', 'activity', 'activities', check=False).stdout
         resumed = [line.strip() for line in activity.splitlines() if PACKAGE in line and ('ResumedActivity' in line or 'topResumedActivity' in line)]
@@ -182,7 +187,7 @@ def run():
              ('merged_unpatched', [WORK / 'merged-signed.apk']),
              ('beta2_patched', [WORK / 'patched-signed.apk'])]
     report = {'preparation': preparation, 'environment': environment, 'cases': [],
-              'scope': 'Installation, first launch and repeat launch in a clean emulator; no login, payment, VPN traffic or device-stability proof.'}
+              'scope': 'Installation, first launch and repeat launch, each observed for at least 60 seconds in a clean emulator; no login, payment, VPN traffic or device-stability proof.'}
     for name, files in cases:
         print('LAUNCH', name, flush=True)
         result = launch_case(name, files);report['cases'].append(result)

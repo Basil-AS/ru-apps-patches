@@ -373,14 +373,8 @@ private val disableAnalyticsCollectionFlagsPatch = resourcePatch {
             mapOf(
                 "io.appmetrica.analytics.auto_tracking_enabled" to "false",
                 "io.appmetrica.analytics.location_tracking_enabled" to "false",
-                "firebase_analytics_collection_enabled" to "false",
-                "firebase_crashlytics_collection_enabled" to "false",
-                "firebase_performance_collection_enabled" to "false",
-                "firebase_performance_logcat_enabled" to "false",
-                "firebase_data_collection_default_enabled" to "false",
-                "google_analytics_adid_collection_enabled" to "false",
-                "google_analytics_deferred_deep_link_enabled" to "false",
             ).forEach { (name, value) -> application.setApplicationMetaData(name, value) }
+            application.disableFirebaseAnalyticsCollection()
         }
     }
 }

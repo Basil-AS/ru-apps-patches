@@ -32,6 +32,11 @@ class MailAdsPatchTest {
             :suspended
             return-object v0
         """.trimIndent())
+    }.let { assembled ->
+        // The assembler's labels belong to its temporary implementation. Freeze
+        // numeric offsets, then build the mutable method as the patcher does
+        // for DEX input, so branch labels belong to the edited implementation.
+        MutableMethod(ImmutableMethod.of(assembled))
     }
 
     @Test
