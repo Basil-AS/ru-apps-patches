@@ -1,8 +1,27 @@
 // Ported from Solvo37/VK-Video-Morphe-Patches (GPLv3), dev/solvo37/vkvideopatches/NativeSignaturePatch.kt.
 package app.ru_apps.vkvideo
 
+import app.morphe.patcher.patch.ApkFileType
+import app.morphe.patcher.patch.AppTarget
+import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.rawResourcePatch
 import app.ru_apps.vkvideo.Constants.VK_VIDEO
+
+// Current-version smoke coverage applies only to this native patch, not to the
+// other VK Video features. The merged arm64 2.0 APK patched and signed successfully;
+// installation and startup remain unverified.
+private val VK_VIDEO_NATIVE = Compatibility(
+    name = "VK Video",
+    packageName = "com.vk.vkvideo",
+    apkFileType = ApkFileType.APK,
+    appIconColor = 0x0077FF,
+    targets = VK_VIDEO.targets + AppTarget(
+        version = "2.0",
+        versionCode = 57450,
+        minSdk = 28,
+        isExperimental = true,
+    ),
+)
 
 internal val vkCoreOriginalPattern = byteArrayOf(
     0x1f, 0x1c, 0x00, 0x72,
@@ -70,7 +89,7 @@ val bypassNativeSignatureCheckPatch = rawResourcePatch(
     description = "Patches the recognized arm64 libvkcore.so signature check in a complete VK Video APK. Experimental; startup must be verified on a device.",
     default = false,
 ) {
-    compatibleWith(VK_VIDEO)
+    compatibleWith(VK_VIDEO_NATIVE)
 
     execute {
         val libraryPath = Regex("^lib/([^/]+)/libvkcore\\.so$")

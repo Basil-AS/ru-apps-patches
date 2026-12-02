@@ -53,7 +53,7 @@ val disableAppsFlyerPatch = bytecodePatch(
     description = "Disables AppsFlyer attribution/tracking: no-ops its SDK implementation's start() " +
         "choke point (the actual activation entry point, called directly from app code — not " +
         "manifest-gated in the v6+ SDK) and disables its install-referrer manifest entries.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(*DISABLE_ANALYTICS_COMPATIBILITY)
 

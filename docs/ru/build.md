@@ -29,8 +29,13 @@ python scripts/verify_rustore_downloads.py --matrix research/ru_apps_expansion.t
 
 ## Выпуск beta
 
-После review и CI исходники попадают в main. Ветка dev синхронизируется с ними. Push готового коммита в beta запускает
-тот же CI, а затем публикует только версию `X.Y.Z-beta.N` с `prerelease=true` и `make_latest=false`.
+После review и CI исходники попадают в main. Его успешный push CI сохраняет `patch-bundle-${SHA}`.
+Этот артефакт скачивается для проверки APK; сохраняются run ID, artifact ID и SHA-256 `.mpp`.
+Ветка dev синхронизируется с исходниками до обновления feed. Только после проверки готового набора
+ветка beta переводится на тот же source commit. Release workflow выбирает единственный успешный
+main CI для точного SHA и скачивает его immutable artifact ID — повторной сборки нет.
+Отсутствие или неоднозначность подходящего артефакта останавливает публикацию.
+Публикуется только версия `X.Y.Z-beta.N` с `prerelease=true` и `make_latest=false`.
 Опубликованный номер не переиспользуется для других байтов. Metadata dev/beta обновляются после публикации;
 main feed сохраняет архивную запись с предупреждением. Автоматического stable-релиза нет.
 

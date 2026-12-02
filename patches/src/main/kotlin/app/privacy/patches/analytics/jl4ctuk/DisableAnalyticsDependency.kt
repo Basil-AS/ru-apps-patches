@@ -17,137 +17,184 @@ import java.util.logging.Logger
 private val logger = Logger.getLogger("DisableAnalytics")
 
 /** Exact app targets for the shared privacy patches; SDK contracts are also checked at patch time. */
-internal val DISABLE_ANALYTICS_COMPATIBILITY = arrayOf(
-    Compatibility(packageName = "ru.ozon.fintech.finance", name = "Ozon Bank"),
-    Compatibility(packageName = "com.vk.vkvideo", name = "VK Video"),
-    Compatibility(packageName = "ru.rutube.app", name = "RuTube"),
-    Compatibility(packageName = "ru.vk.store", name = "RuStore"),
+internal val LEGACY_ANALYTICS_MANIFEST_COMPATIBILITY = arrayOf(
+    Compatibility(
+        packageName = "ru.ozon.fintech.finance", name = "Ozon Bank",
+        targets = listOf(
+            AppTarget(isExperimental = true, version = "19.37.0", versionCode = 16030352),
+            AppTarget(isExperimental = true, version = "19.31.0", versionCode = 16030335),
+        ),
+    ),
+    Compatibility(
+        packageName = "com.vk.vkvideo", name = "VK Video",
+        targets = listOf(
+            AppTarget(isExperimental = true, version = "1.165"),
+            AppTarget(isExperimental = true, version = "1.163"),
+        ),
+    ),
+    Compatibility(
+        packageName = "ru.rutube.app", name = "RuTube",
+        targets = listOf(
+            AppTarget(isExperimental = true, version = "31.17.2-rustore"),
+            AppTarget(isExperimental = true, version = "31.14.2-rustore"),
+        ),
+    ),
+    Compatibility(
+        packageName = "ru.vk.store", name = "RuStore",
+        targets = listOf(
+            AppTarget(isExperimental = true, version = "1.111.0.3", versionCode = 1111003),
+            AppTarget(isExperimental = true, version = "1.108.0.2", versionCode = 1108002),
+        ),
+    ),
     Compatibility(
         packageName = "ru.yandex.music",
         name = "Yandex Music",
-        targets = listOf(AppTarget(version = "2026.09.5 #167.1rur", versionCode = 24026502)),
+        targets = listOf(AppTarget(isExperimental = true, version = "2026.09.5 #167.1rur", versionCode = 24026502)),
     ),
     Compatibility(
         packageName = "ru.yandex.yandexmaps",
         name = "Yandex Maps",
-        targets = listOf(AppTarget(version = "31.1.3", versionCode = 739706910)),
+        targets = listOf(AppTarget(isExperimental = true, version = "31.1.3", versionCode = 739706910)),
     ),
     Compatibility(
         packageName = "ru.yandex.taxi",
         name = "Yandex Go",
-        targets = listOf(AppTarget(version = "5.98.0", versionCode = 30128554)),
+        targets = listOf(AppTarget(isExperimental = true, version = "5.98.0", versionCode = 30128554)),
     ),
     Compatibility(
         packageName = "ru.yandex.rasp",
         name = "Yandex Rasp",
-        targets = listOf(AppTarget(version = "3.73.0", versionCode = 35000063)),
+        targets = listOf(AppTarget(isExperimental = true, version = "3.73.0", versionCode = 35000063)),
     ),
     Compatibility(
         packageName = "ru.yandex.weatherplugin",
         name = "Yandex Weather",
-        targets = listOf(AppTarget(version = "26.10.10", versionCode = 260100010)),
+        targets = listOf(AppTarget(isExperimental = true, version = "26.10.10", versionCode = 260100010)),
     ),
     Compatibility(
         packageName = "com.yandex.bank",
         name = "Yandex Pay",
-        targets = listOf(AppTarget(version = "0.243.0", versionCode = 11920)),
+        targets = listOf(AppTarget(isExperimental = true, version = "0.243.0", versionCode = 11920)),
     ),
     Compatibility(
         packageName = "ru.sberbankmobile",
         name = "Sberbank",
-        targets = listOf(AppTarget(version = "17.13.0", versionCode = 2026062316)),
+        targets = listOf(AppTarget(isExperimental = true, version = "17.13.0", versionCode = 2026062316)),
     ),
     Compatibility(
         packageName = "ru.alfabank.mobile.android",
         name = "Alfa-Bank",
-        targets = listOf(AppTarget(version = "12.60.07", versionCode = 2042600700)),
+        targets = listOf(AppTarget(isExperimental = true, version = "12.60.07", versionCode = 2042600700)),
     ),
     Compatibility(
         packageName = "ru.vtb24.mobilebanking.android",
         name = "VTB Online",
-        targets = listOf(AppTarget(version = "20.18.1.3", versionCode = 2090141585)),
+        targets = listOf(AppTarget(isExperimental = true, version = "20.18.1.3", versionCode = 2090141585)),
     ),
     Compatibility(
         packageName = "ru.nspk.mirpay",
         name = "Mir Pay",
-        targets = listOf(AppTarget(version = "1.64.5.350", versionCode = 405)),
+        targets = listOf(AppTarget(isExperimental = true, version = "1.64.5.350", versionCode = 405)),
     ),
     Compatibility(
         packageName = "ru.dublgis.dgismobile",
         name = "2GIS",
-        targets = listOf(AppTarget(version = "7.29.1.632.4", versionCode = 282010632)),
+        targets = listOf(AppTarget(isExperimental = true, version = "7.29.1.632.4", versionCode = 282010632)),
     ),
     Compatibility(
         packageName = "com.zvooq.openplay",
         name = "Zvuk",
-        targets = listOf(AppTarget(version = "4.117.0rs", versionCode = 511700129)),
+        targets = listOf(AppTarget(isExperimental = true, version = "4.117.0rs", versionCode = 511700129)),
     ),
     Compatibility(
         packageName = "ru.oneme.app",
         name = "MAX",
-        targets = listOf(AppTarget(version = "26.35.0", versionCode = 6861)),
+        targets = listOf(AppTarget(isExperimental = true, version = "26.35.0", versionCode = 6861)),
     ),
     Compatibility(
         packageName = "ru.rostel",
         name = "Gosuslugi",
-        targets = listOf(AppTarget(version = "27.1.0.9876-rustore", versionCode = 9876)),
+        targets = listOf(AppTarget(isExperimental = true, version = "27.1.0.9876-rustore", versionCode = 9876)),
     ),
     Compatibility(
         packageName = "ru.ozon.app.android",
         name = "Ozon",
-        targets = listOf(AppTarget(version = "19.38.0", versionCode = 2721)),
+        targets = listOf(AppTarget(isExperimental = true, version = "19.38.0", versionCode = 2721)),
     ),
     Compatibility(
         packageName = "com.wildberries.ru",
         name = "Wildberries",
-        targets = listOf(AppTarget(version = "7.8.3002-rustore", versionCode = 61085)),
+        targets = listOf(AppTarget(isExperimental = true, version = "7.8.3002-rustore", versionCode = 61085)),
     ),
     Compatibility(
         packageName = "com.avito.android",
         name = "Avito",
-        targets = listOf(AppTarget(version = "234.5", versionCode = 3561)),
+        targets = listOf(AppTarget(isExperimental = true, version = "234.5", versionCode = 3561)),
     ),
     Compatibility(
         packageName = "ru.aliexpress.buyer",
         name = "AliExpress",
-        targets = listOf(AppTarget(version = "8.89.1.3597464", versionCode = 844)),
+        targets = listOf(AppTarget(isExperimental = true, version = "8.89.1.3597464", versionCode = 844)),
     ),
     Compatibility(
         packageName = "ru.perekrestok.app",
         name = "Perekrestok",
-        targets = listOf(AppTarget(version = "3.99.0", versionCode = 4128)),
+        targets = listOf(AppTarget(isExperimental = true, version = "3.99.0", versionCode = 4128)),
     ),
     Compatibility(
         packageName = "com.punicapp.whoosh",
         name = "Whoosh",
-        targets = listOf(AppTarget(version = "4.0.0", versionCode = 418060)),
+        targets = listOf(AppTarget(isExperimental = true, version = "4.0.0", versionCode = 418060)),
     ),
     Compatibility(
         packageName = "com.idamob.tinkoff.android",
         name = "T-Bank",
-        targets = listOf(AppTarget(version = "8.4.2", versionCode = 13282)),
+        targets = listOf(AppTarget(isExperimental = true, version = "8.4.2", versionCode = 13282)),
     ),
     Compatibility(
         packageName = "ru.yandex.mail",
         name = "Yandex Mail",
-        targets = listOf(AppTarget(version = "9.30.1", versionCode = 125935)),
+        targets = listOf(AppTarget(isExperimental = true, version = "9.30.1", versionCode = 125935)),
     ),
     Compatibility(
         packageName = "ru.beeline.services",
         name = "Beeline",
-        targets = listOf(AppTarget(version = "5.48.5", versionCode = 4391)),
+        targets = listOf(AppTarget(isExperimental = true, version = "5.48.5", versionCode = 4391)),
     ),
     Compatibility(
         packageName = "ru.mts.mymts",
         name = "MTS",
-        targets = listOf(AppTarget(version = "6.77", versionCode = 150770030)),
+        targets = listOf(AppTarget(isExperimental = true, version = "6.77", versionCode = 150770030)),
     ),
     Compatibility(
         packageName = "ru.megafon.mlk",
         name = "MegaFon",
-        targets = listOf(AppTarget(version = "4.69.0", versionCode = 42400548)),
+        targets = listOf(AppTarget(isExperimental = true, version = "4.69.0", versionCode = 42400548)),
     ),
 )
+
+// New targets belong here only after both bytecode privacy patches have been
+// applied to those exact APK versions. This does not claim installation/runtime
+// success, and does not expand the optional manifest-components patch.
+private val BETA_PRIVACY_TARGETS = mapOf(
+    "com.avito.android" to AppTarget(isExperimental = true, version = "238.5", versionCode = 3653),
+    "com.idamob.tinkoff.android" to AppTarget(isExperimental = true, version = "8.7.1", versionCode = 13463),
+    "com.punicapp.whoosh" to AppTarget(isExperimental = true, version = "4.3.0", versionCode = 428360),
+    "com.vk.vkvideo" to AppTarget(isExperimental = true, version = "2.0", versionCode = 57450),
+    "com.yandex.bank" to AppTarget(isExperimental = true, version = "0.248.2", versionCode = 12255),
+    "com.zvooq.openplay" to AppTarget(isExperimental = true, version = "4.121.0rs", versionCode = 512100181),
+    "ru.alfabank.mobile.android" to AppTarget(isExperimental = true, version = "12.63.37", versionCode = 2042633700),
+    "ru.aliexpress.buyer" to AppTarget(isExperimental = true, version = "8.93.5.3726643", versionCode = 855),
+    "ru.beeline.services" to AppTarget(isExperimental = true, version = "5.52.5", versionCode = 4419),
+)
+
+internal val DISABLE_ANALYTICS_COMPATIBILITY = LEGACY_ANALYTICS_MANIFEST_COMPATIBILITY.map { legacy ->
+    Compatibility(
+        packageName = legacy.packageName,
+        name = legacy.name,
+        targets = legacy.targets + listOfNotNull(BETA_PRIVACY_TARGETS[legacy.packageName]),
+    )
+}.toTypedArray()
 
 private const val APP_METRICA_API_CLASS = "Lio/appmetrica/analytics/AppMetrica;"
 private const val APP_METRICA_CONFIG_CLASS = "Lio/appmetrica/analytics/AppMetricaConfig;"
@@ -292,7 +339,7 @@ val disableAnalyticsManifestPatch = resourcePatch(
     description = "Optional removal of tracking entry points. Preserves AppMetrica lifecycle components needed by SDK initialization.",
     default = false,
 ) {
-    compatibleWith(*DISABLE_ANALYTICS_COMPATIBILITY)
+    compatibleWith(*LEGACY_ANALYTICS_MANIFEST_COMPATIBILITY)
     dependsOn(disableAnalyticsCollectionFlagsPatch)
 
     execute {
@@ -392,8 +439,8 @@ val disableAnalyticsManifestPatch = resourcePatch(
 @Suppress("unused")
 val disableAnalyticsDependency = bytecodePatch(
     name = "Disable analytics libraries",
-    description = "Disables runtime analytics tracking calls and initializers (AppMetrica, MyTracker, Firebase).",
-    default = true,
+    description = "Disables analytics event submission while preserving AppMetrica initialization and callback APIs. Experimental; app behaviour requires device verification.",
+    default = false,
 ) {
     compatibleWith(*DISABLE_ANALYTICS_COMPATIBILITY)
 

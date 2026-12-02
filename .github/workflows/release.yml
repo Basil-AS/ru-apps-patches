@@ -7,30 +7,36 @@ on:
 
 permissions:
   contents: read
-  packages: read
+  actions: read
 
 concurrency:
   group: beta-release
   cancel-in-progress: false
 
 jobs:
-  verify:
-    if: github.ref == 'refs/heads/beta'
-    uses: ./.github/workflows/ci.yml
-    secrets: inherit
   publish:
-    name: Publish tested beta bundle
-    needs: verify
+    name: Promote the verified main CI bundle
+    if: github.ref == 'refs/heads/beta'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
+      - name: Select the exact successful main CI artifact
+        id: candidate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: python scripts/select_main_ci_artifact.py --repository "$GITHUB_REPOSITORY" --source-sha "$SOURCE_SHA"
       - uses: actions/download-artifact@v4
         with:
-          name: patch-bundle-${{ github.sha }}
+          artifact-ids: ${{ steps.candidate.outputs.artifact-id }}
+          run-id: ${{ steps.candidate.outputs.run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          merge-multiple: true
           path: downloaded
-      - name: Publish prerelease and update beta/dev feeds
+      - name: Publish identical prerelease bytes and update beta/dev feeds
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SOURCE_SHA: ${{ github.sha }}

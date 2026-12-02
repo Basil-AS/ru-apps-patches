@@ -18,10 +18,11 @@
 1. Добавьте [источник RU Apps Patches](https://morphe.software/add-source?github=Basil-AS/ru-apps-patches).
 2. В настройках этого источника включите **Pre-release patches** и обновите источник.
 3. Проверьте, что загружена версия `1.5.0-beta.*`, а выбранный APK совпадает с декларацией нужного патча.
-   До первой публикации beta используйте только явно отмеченный CI bundle для разработки.
+   Сверьте версию и набор патчей с [таблицей проверок](docs/ru/beta-status.md).
 4. Выбирайте небольшой набор патчей в Expert mode. Экспериментальные патчи по умолчанию выключены.
 
-Beta публикуется отдельным GitHub prerelease после тестов; стабильный релиз автоматически не создаётся.
+Beta публикуется отдельным GitHub prerelease после тестов. Релиз использует проверенный CI artifact
+без пересборки; стабильный релиз автоматически не создаётся.
 Morphe получает prerelease metadata из ветки `dev`. Также доступен прямой beta feed:
 [`beta/patches-bundle.json`](https://raw.githubusercontent.com/Basil-AS/ru-apps-patches/beta/patches-bundle.json).
 Он обновляется после успешной публикации. Подробности установки и split APK: [инструкция](docs/ru/usage.md).
