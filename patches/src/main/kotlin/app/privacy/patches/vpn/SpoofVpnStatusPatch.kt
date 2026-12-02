@@ -240,7 +240,7 @@ val spoofVpnStatusPatch = bytecodePatch(
                                 ?: return@forEachIndexed
                             if (moveResult.opcode != Opcode.MOVE_RESULT) return@forEachIndexed
 
-                            method.replaceInstruction(index + 1, "const/4 v${moveResult.registerA}, 0x0")
+                            method.replaceInstruction(index + 1, intConstant(moveResult.registerA))
                             patchedHasTransportCalls++
                         }
 
@@ -254,7 +254,7 @@ val spoofVpnStatusPatch = bytecodePatch(
                                 ?: return@forEachIndexed
                             if (moveResult.opcode != Opcode.MOVE_RESULT) return@forEachIndexed
 
-                            method.replaceInstruction(index + 1, "const/4 v${moveResult.registerA}, 0x1")
+                            method.replaceInstruction(index + 1, intConstant(moveResult.registerA, 1))
                             patchedHasNotVpnCapabilityCalls++
                         }
 
@@ -277,7 +277,7 @@ val spoofVpnStatusPatch = bytecodePatch(
                                 ?: return@forEachIndexed
                             if (moveResult.opcode != Opcode.MOVE_RESULT_OBJECT) return@forEachIndexed
 
-                            method.replaceInstruction(index + 1, "const/4 v${moveResult.registerA}, 0x0")
+                            method.replaceInstruction(index + 1, intConstant(moveResult.registerA))
                             patchedInterfaceNames++
                         }
 
@@ -286,7 +286,7 @@ val spoofVpnStatusPatch = bytecodePatch(
                                 ?: return@forEachIndexed
                             if (moveResult.opcode != Opcode.MOVE_RESULT_OBJECT) return@forEachIndexed
 
-                            method.replaceInstruction(index + 1, "const/4 v${moveResult.registerA}, 0x0")
+                            method.replaceInstruction(index + 1, intConstant(moveResult.registerA))
                             patchedHttpProxies++
                         }
 

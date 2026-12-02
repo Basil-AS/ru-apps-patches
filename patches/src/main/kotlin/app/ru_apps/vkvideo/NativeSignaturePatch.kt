@@ -37,7 +37,7 @@ private fun ByteArray.indexesOf(pattern: ByteArray): List<Int> {
 val bypassNativeSignatureCheckPatch = resourcePatch(
     name = "Bypass native signature check",
     description = "Prevents libvkcore.so from terminating re-signed VK Video builds at startup.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(VK_VIDEO)
 

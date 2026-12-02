@@ -40,7 +40,7 @@ private object TelemetryWorkerDoWorkFingerprint : Fingerprint(
 val disableTelemetryWorkerPatch = bytecodePatch(
     name = "Disable telemetry worker",
     description = "Stops T-Bank's BaseTelemetryWorker-derived background jobs (disk-buffered OpenTelemetry upload) from doing any work.",
-    default = true,
+    default = false,
 ) {
     compatibleWith(COMPATIBILITY_TBANK)
 

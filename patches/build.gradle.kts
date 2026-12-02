@@ -3,7 +3,7 @@ group = "app.template"
 patches {
     about {
         name = "RU Apps Patches"
-        description = "Патчи для российских приложений"
+        description = "Экспериментальные beta-патчи; стабильность приложений не подтверждена"
         source = "https://github.com/Basil-AS/ru-apps-patches"
         author = "Basil-AS"
         contact = "na"
@@ -19,9 +19,19 @@ val patchListGeneratorClasspath = configurations.create("patchListGeneratorClass
 dependencies {
     compileOnly(libs.gson)
     patchListGeneratorClasspath(libs.gson)
+
+    testImplementation(kotlin("test-junit5"))
+    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation(libs.morphe.patcher)
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 tasks {
+    test {
+        useJUnitPlatform()
+    }
+
     register<JavaExec>("generatePatchesList") {
         description = "Build patch with patch list"
 

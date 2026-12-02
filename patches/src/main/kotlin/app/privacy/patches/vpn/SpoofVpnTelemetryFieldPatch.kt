@@ -136,7 +136,7 @@ val spoofVpnTelemetryFieldPatch = bytecodePatch(
                     // walk back to find and rewrite it instead of touching the call site.
                     for (priorIndex in index - 1 downTo maxOf(0, index - 4)) {
                         if (instructions[priorIndex].writesBooleanLikeRegister(argumentRegister)) {
-                            method.replaceInstruction(priorIndex, "const/4 v$argumentRegister, 0x0")
+                            method.replaceInstruction(priorIndex, intConstant(argumentRegister))
                             patchedFields++
                             break
                         }
