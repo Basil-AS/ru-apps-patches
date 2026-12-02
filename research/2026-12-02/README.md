@@ -30,6 +30,9 @@ native ядром; для банковских операций такой вы�
 | [yandex-install-conflict.md](yandex-install-conflict.md) | Подтверждённая причина конфликта custom permission при переподписи; ограниченный способ устранения |
 | [app-vpn-extensions.md](app-vpn-extensions.md) | App-specific interface paths и Ozon `x-ad-params`, пропускаемые одними только typed Android guards |
 | [ozon-ad-consumer-proof.json](ozon-ad-consumer-proof.json) | Потребитель четырёх Ozon ad mappers: отказ `canMap` приводит к штатному пустому результату, а не к требованию первого mapper |
+| [android-ci-diagnosis.md](android-ci-diagnosis.md) | Реальные API 30/36 install/launch observations: исходный AliExpress также падает в среде native translation |
+| [ci-local-build-comparison.md](ci-local-build-comparison.md) | Сравнение CI и standalone MPP: 2787 DEX методов без различий, совпадающие catalogue и extensions; отдельные metadata/ZIP отличия |
+| [apk-payload-audit.md](apk-payload-audit.md) | Полный не-DEX payload всех 16 APK, включая ранее не охваченные SDK resources и META-INF/services |
 | [aliexpress-crash.md](aliexpress-crash.md) | Отдельный анализ AliExpress: исходные splits, merge/re-sign/patch layers и воспроизводимость вылета |
 
 Исследовательские JSON не содержат APK, private keystore, паролей или локальных

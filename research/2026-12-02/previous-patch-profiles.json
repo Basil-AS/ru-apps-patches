@@ -269,17 +269,27 @@
         "Spoof VPN status",
         "Spoof VPN telemetry field"
       ],
-      "app_specific_patch_profile": [],
+      "app_specific_patch_profile": [
+        "Fix Yandex credential permission conflict"
+      ],
       "selected_patches": [
         "Disable AppsFlyer",
         "Disable analytics libraries",
         "Spoof VPN status",
-        "Spoof VPN telemetry field"
+        "Spoof VPN telemetry field",
+        "Fix Yandex credential permission conflict"
       ],
       "runtime_status": "unverified",
       "exclusions": [
         "All original native libraries must be preserved unchanged."
-      ]
+      ],
+      "credential_declaration_validation": {
+        "name": "com.yandex.permission.READ_CREDENTIALS",
+        "protection_level": "0x00000002",
+        "declaration_count": 1,
+        "requests_and_component_gates_preserved": true,
+        "runtime_status": "unverified"
+      }
     },
     {
       "package": "com.zvooq.openplay",

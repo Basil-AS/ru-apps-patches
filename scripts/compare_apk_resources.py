@@ -14,11 +14,70 @@ import json
 from pathlib import Path
 import zipfile
 
-from loguru import logger
 
-logger.disable("androguard")
+def _pool_length(buffer: bytes, offset: int, width: int) -> tuple[int, int]:
+    """Read an Android StringPool length, retaining bounds on both encodings."""
+    if offset < 0 or offset + width > len(buffer):
+        raise ValueError("Truncated StringPool length")
+    first = int.from_bytes(buffer[offset : offset + width], "little")
+    offset += width
+    high_bit = 1 << (width * 8 - 1)
+    if first & high_bit:
+        if offset + width > len(buffer):
+            raise ValueError("Truncated extended StringPool length")
+        second = int.from_bytes(buffer[offset : offset + width], "little")
+        return ((first & (high_bit - 1)) << (width * 8)) | second, offset + width
+    return first, offset
 
-from androguard.core.axml import ARSCParser, ARSCResTableConfig  # noqa: E402
+
+def decode_android_pool_string(buffer: bytes, offset: int, *, utf8: bool) -> str:
+    """Decode one length-prefixed Android resource string without replacement.
+
+    UTF-8 pools occur with standard four-byte supplementary characters or a
+    paired CESU-8 representation of the same UTF-16 code units. Decode both to
+    those code units, validate the declared unit count, then require well-formed
+    UTF-16. No Unicode normalization is applied. This is not DEX modified UTF-8:
+    overlong encodings, including C0 80 for NUL, remain errors.
+
+    Unpaired surrogates are rejected as unsupported by this Unicode-scalar audit,
+    not silently replaced or declared equivalent to another resource value.
+    """
+    units, start = _pool_length(buffer, offset, 1 if utf8 else 2)
+    if utf8:
+        byte_count, start = _pool_length(buffer, start, 1)
+        terminator = b"\0"
+    else:
+        byte_count = units * 2
+        terminator = b"\0\0"
+    end = start + byte_count
+    if end + len(terminator) > len(buffer):
+        raise ValueError("StringPool string extends beyond the available bytes")
+    if buffer[end : end + len(terminator)] != terminator:
+        raise ValueError("StringPool string has no required NUL terminator")
+    data = buffer[start:end]
+    if utf8:
+        # surrogatepass admits only the surrogate code points needed for CESU-8;
+        # Python still rejects overlong forms, bad continuations and truncation.
+        code_units = data.decode("utf-8", "surrogatepass").encode("utf-16-le", "surrogatepass")
+    else:
+        code_units = data
+    if len(code_units) // 2 != units:
+        raise ValueError("StringPool UTF-16 code-unit count differs from its prefix")
+    return code_units.decode("utf-16-le", "strict")
+
+
+def preserve_android_string_values() -> None:
+    """Install the strict entry decoder before androguard populates its cache."""
+    from androguard.core.axml import StringBlock
+
+    def decode8(pool, offset):
+        return decode_android_pool_string(pool.m_charbuff, offset, utf8=True)
+
+    def decode16(pool, offset):
+        return decode_android_pool_string(pool.m_charbuff, offset, utf8=False)
+
+    StringBlock._decode8 = decode8
+    StringBlock._decode16 = decode16
 
 
 def preserve_full_configuration_identity() -> None:
@@ -30,7 +89,11 @@ def preserve_full_configuration_identity() -> None:
     have already overwritten one another. Apply this process-local change first.
     Trailing zero extension bytes carry no additional configuration value.
     """
+    from androguard.core.axml import ARSCResTableConfig
+
     original_tuple = ARSCResTableConfig._get_tuple
+    if getattr(original_tuple, "_ru_apps_full_configuration_identity", False):
+        return
 
     def full_tuple(config):
         return original_tuple(config) + tuple(
@@ -38,6 +101,7 @@ def preserve_full_configuration_identity() -> None:
             for field in ("localeScript", "localeVariant", "padding")
         )
 
+    full_tuple._ru_apps_full_configuration_identity = True
     ARSCResTableConfig._get_tuple = full_tuple
 
 
@@ -49,6 +113,15 @@ def typed_value(reference) -> list:
 
 
 def resource_entries(path: Path) -> dict:
+    # Keep module import and decoder fixtures stdlib-only; APK analysis remains
+    # pinned to androguard==4.1.4 in requirements-analysis.txt.
+    from loguru import logger
+
+    logger.disable("androguard")
+    from androguard.core.axml import ARSCParser
+
+    preserve_full_configuration_identity()
+    preserve_android_string_values()
     with zipfile.ZipFile(path) as archive:
         if "resources.arsc" not in archive.namelist():
             return {}
@@ -94,8 +167,6 @@ def main() -> None:
     parser.add_argument("--patched", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    preserve_full_configuration_identity()
-
     original = {}
     conflicts = []
     for source in args.original:

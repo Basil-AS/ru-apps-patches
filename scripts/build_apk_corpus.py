@@ -156,7 +156,7 @@ def compare_manifest(before, after, patches=()):
     credential_removed = 'Fix Yandex credential permission conflict' in patches
     if credential_removed:
         credential = [p for p in declarations if p.get(ANDROID + 'name') == 'com.yandex.permission.READ_CREDENTIALS']
-        if (not before['package'].startswith('ru.yandex.') or len(credential) != 1
+        if (not (before['package'].startswith('ru.yandex.') or before['package'] == 'com.yandex.bank') or len(credential) != 1
                 or int(credential[0].get(ANDROID + 'protectionLevel', '-1'), 0) != 2):
             raise ValueError('Unexpected credential permission declaration shape')
         declarations = [p for p in declarations if p is not credential[0]]

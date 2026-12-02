@@ -861,5 +861,41 @@
       "Lsq;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;",
       "Lcd8;->invoke(Ljava/lang/Object;)Ljava/lang/Object;"
     ]
+  },
+  "serialized_dex_validation": {
+    "kind": "serialized_beta3_DexBacked_method_comparison",
+    "date": "2026-12-02",
+    "result": "pass",
+    "android_runtime": false,
+    "methods": [
+      {
+        "descriptor": "Ltq;->isEnabled()Z",
+        "instruction_count": 29,
+        "expected_canonical_sha256": "e676bac9cee6c6687910e722a5e8da14685a9dd5cc6c15ccac268d69610cc1ce",
+        "actual_canonical_sha256": "e676bac9cee6c6687910e722a5e8da14685a9dd5cc6c15ccac268d69610cc1ce",
+        "exact_canonical_match": true
+      },
+      {
+        "descriptor": "Lsq;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;",
+        "instruction_count": 32,
+        "expected_canonical_sha256": "b0789ae221c1cd08284c9e272a661a8d01be498d9fc445cc537d7f9cf92bd1df",
+        "actual_canonical_sha256": "b0789ae221c1cd08284c9e272a661a8d01be498d9fc445cc537d7f9cf92bd1df",
+        "exact_canonical_match": true
+      },
+      {
+        "descriptor": "Lcd8;->invoke(Ljava/lang/Object;)Ljava/lang/Object;",
+        "instruction_count": 20,
+        "expected_canonical_sha256": "d4fc21e0c74df4229af195b69d2c512a43fa4d1d0b8ff42b405665e6f4170657",
+        "actual_canonical_sha256": "d4fc21e0c74df4229af195b69d2c512a43fa4d1d0b8ff42b405665e6f4170657",
+        "exact_canonical_match": true
+      }
+    ],
+    "patched_apk_sha256": "9614ec413a1bd0d40822333cb8a237835b1cfceeeb7b55b408215f710a4521e2",
+    "patched_apk_file": "ru.yandex.weatherplugin-26.11.32-beta3.apk",
+    "toolchain": {
+      "kotlin": "2.4.10",
+      "morphe_patcher": "1.15.1",
+      "smali": "d92701d947"
+    }
   }
 }

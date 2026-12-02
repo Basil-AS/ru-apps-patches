@@ -38,6 +38,7 @@ internal fun Element.removeYandexCredentialDeclaration() {
 private data class YandexInstallTarget(val name: String, val packageName: String, val version: String, val code: Int, val minSdk: Int)
 
 private val yandexInstallTargets = listOf(
+    YandexInstallTarget("Yandex Pay", "com.yandex.bank", "0.248.2", 12255, 26),
     YandexInstallTarget("Yandex Mail", "ru.yandex.mail", "9.33.0", 127238, 26),
     YandexInstallTarget("Yandex Music", "ru.yandex.music", "2026.11.3 #173.1rur", 24026582, 24),
     YandexInstallTarget("Yandex Rasp", "ru.yandex.rasp", "3.75.0", 35000067, 24),
