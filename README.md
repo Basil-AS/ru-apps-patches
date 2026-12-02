@@ -28,6 +28,11 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 Он обновляется после успешной публикации. Подробности установки и split APK: [инструкция](docs/ru/usage.md).
 Оригинальные версии для тестового профиля: [ссылки на скачивание и SHA-256](docs/ru/apk-sources.md).
 
+Профиль `1.5.0-beta.2` добавляет маскировку локальных VPN-признаков по методологии
+[AppPrism](https://github.com/Basil-AS/AppPrism/tree/develop): точные API-аргументы,
+проверенные сравнения и отдельные поля телеметрии. [Границы защиты и проверки](docs/ru/vpn-appprism.md).
+Отсутствие VPN-признака в локальном API не гарантирует, что сервер приложения не распознает адрес VPN.
+
 ## Bugs и Ideas
 
 - [Сообщить об ошибке](https://github.com/Basil-AS/ru-apps-patches/issues/new?template=bug_report.yml): APK package/versionCode, источник и SHA-256, ABI, Android, версия Morphe и список патчей, лог ошибки.

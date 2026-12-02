@@ -186,6 +186,7 @@ private val BETA_PRIVACY_TARGETS = mapOf(
     "ru.alfabank.mobile.android" to AppTarget(isExperimental = true, version = "12.63.37", versionCode = 2042633700),
     "ru.aliexpress.buyer" to AppTarget(isExperimental = true, version = "8.93.5.3726643", versionCode = 855),
     "ru.beeline.services" to AppTarget(isExperimental = true, version = "5.52.5", versionCode = 4419),
+    "com.wildberries.ru" to AppTarget(isExperimental = true, version = "7.9.1000-rustore", versionCode = 61101),
 )
 
 internal val DISABLE_ANALYTICS_COMPATIBILITY = LEGACY_ANALYTICS_MANIFEST_COMPATIBILITY.map { legacy ->

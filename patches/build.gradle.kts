@@ -16,6 +16,11 @@ patches {
 // generatePatchesList task but never bundled into the APK.
 val patchListGeneratorClasspath = configurations.create("patchListGeneratorClasspath")
 
+// Compile the actual injected Java helper in the existing JVM regression task.
+// Android API doubles live exclusively under src/test/java; neither the doubles
+// nor test dependencies are part of the privacy extension or patch bundle.
+sourceSets["test"].java.srcDir(rootProject.file("extensions/privacy/src/main/java"))
+
 dependencies {
     compileOnly(libs.gson)
     patchListGeneratorClasspath(libs.gson)
