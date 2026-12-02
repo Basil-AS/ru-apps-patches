@@ -115,26 +115,40 @@ private val beelineDetector = AppInterfaceFingerprint(
     "1feb0cdcad50978d2fbede43a1ddfc26b9afc8dea0e057a4ee97ade69baf22be",
     "Lkotlin/text/StringsKt;->a0(Ljava/lang/String;Ljava/lang/String;Z)Z", listOf(26, 33, 40, 47, 54),
 )
+private val zvooqDetector = AppInterfaceFingerprint(
+    "Lcom/appsflyer/internal/AFi1sSDK;->getCurrencyIso4217Code()Z", 0, 33,
+    "5d4431ce8972dbab66643e806c0a32248446e7f9d1052a471f0761dc263035d2",
+    "Lkotlin/jvm/internal/Intrinsics;->d(Ljava/lang/Object;Ljava/lang/Object;)Z", listOf(26),
+)
 
 @Suppress("unused")
 val maskAppVpnInterfaceChecksPatch = bytecodePatch(
     name = "Mask app VPN interface checks",
-    description = "Masks fingerprinted tunnel-name comparison results in T-Bank 8.7.1 and Beeline 5.52.5. " +
+    description = "Masks fingerprinted tunnel-name comparison results in T-Bank 8.7.1, Beeline 5.52.5 and Zvuk 4.121.0rs. " +
         "Preserves interface enumeration, getters, exceptions and unrelated multiplexer branches. " +
         "Fails on changed bytecode; experimental until device testing.",
     default = false,
 ) {
     compatibleWith(
         Compatibility(packageName = "com.idamob.tinkoff.android", name = "T-Bank",
-            targets = listOf(AppTarget(version = "8.7.1", versionCode = 13463, isExperimental = true))),
+            targets = listOf(AppTarget(version = "8.7.1", versionCode = 13463, minSdk = 29, isExperimental = true))),
         Compatibility(packageName = "ru.beeline.services", name = "Beeline",
-            targets = listOf(AppTarget(version = "5.52.5", versionCode = 4419, isExperimental = true))),
+            targets = listOf(AppTarget(version = "5.52.5", versionCode = 4419, minSdk = 26, isExperimental = true))),
+        Compatibility(packageName = "com.zvooq.openplay", name = "Zvuk",
+            targets = listOf(AppTarget(version = "4.121.0rs", versionCode = 512100181, minSdk = 28, isExperimental = true))),
     )
     execute {
-        val hasTbank = classDefByOrNull("Lf1k/b;") != null
-        val hasBeeline = classDefByOrNull(BEELINE_INTERFACE_CLASS) != null
-        require(hasTbank != hasBeeline) { "Missing or ambiguous app VPN interface profile" }
-        val specs = if (hasTbank) listOf(tbankList, tbankMux, tbankDetector) else listOf(beelineDetector)
+        // SDK class names can occur in several apps. Select by verified APK
+        // identity, then require both the exact version and method fingerprints.
+        val (version, code, specs) = when (packageMetadata.packageName) {
+            "com.idamob.tinkoff.android" -> Triple("8.7.1", "13463", listOf(tbankList, tbankMux, tbankDetector))
+            "ru.beeline.services" -> Triple("5.52.5", "4419", listOf(beelineDetector))
+            "com.zvooq.openplay" -> Triple("4.121.0rs", "512100181", listOf(zvooqDetector))
+            else -> throw PatchException("Unsupported app VPN interface profile")
+        }
+        require(packageMetadata.versionName == version && packageMetadata.versionCode == code) {
+            "Unsupported version for app VPN interface profile"
+        }
         // Validate every method, including the static tunnel list, before any mutation.
         val prepared = specs.map { spec ->
             val classDef = classDefByOrNull(spec.descriptor.substringBefore("->"))
