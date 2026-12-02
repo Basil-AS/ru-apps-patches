@@ -190,8 +190,8 @@ private val BETA_PRIVACY_TARGETS = mapOf(
 
 internal val DISABLE_ANALYTICS_COMPATIBILITY = LEGACY_ANALYTICS_MANIFEST_COMPATIBILITY.map { legacy ->
     Compatibility(
-        packageName = legacy.packageName,
-        name = legacy.name,
+        packageName = requireNotNull(legacy.packageName),
+        name = requireNotNull(legacy.name),
         targets = legacy.targets + listOfNotNull(BETA_PRIVACY_TARGETS[legacy.packageName]),
     )
 }.toTypedArray()

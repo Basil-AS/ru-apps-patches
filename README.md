@@ -26,6 +26,7 @@ Beta публикуется отдельным GitHub prerelease после те
 Morphe получает prerelease metadata из ветки `dev`. Также доступен прямой beta feed:
 [`beta/patches-bundle.json`](https://raw.githubusercontent.com/Basil-AS/ru-apps-patches/beta/patches-bundle.json).
 Он обновляется после успешной публикации. Подробности установки и split APK: [инструкция](docs/ru/usage.md).
+Оригинальные версии для тестового профиля: [ссылки на скачивание и SHA-256](docs/ru/apk-sources.md).
 
 ## Bugs и Ideas
 
