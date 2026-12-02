@@ -28,6 +28,11 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 Он обновляется после успешной публикации. Подробности установки и split APK: [инструкция](docs/ru/usage.md).
 Оригинальные версии для тестового профиля: [ссылки на скачивание и SHA-256](docs/ru/apk-sources.md).
 
+Профиль `1.5.0-beta.2` добавляет маскировку локальных VPN-признаков по методологии
+[AppPrism](https://github.com/Basil-AS/AppPrism/tree/develop): точные API-аргументы,
+проверенные сравнения и отдельные поля телеметрии. [Границы защиты и проверки](docs/ru/vpn-appprism.md).
+Отсутствие VPN-признака в локальном API не гарантирует, что сервер приложения не распознает адрес VPN.
+
 ## Bugs и Ideas
 
 - [Сообщить об ошибке](https://github.com/Basil-AS/ru-apps-patches/issues/new?template=bug_report.yml): APK package/versionCode, источник и SHA-256, ABI, Android, версия Morphe и список патчей, лог ошибки.
@@ -41,7 +46,7 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 они описывают выбор патча и не заменяют проверку на устройстве.
 
 <!-- PATCHES_START -->
-**Bundle `1.5.0-beta.1` — beta.** 88 определений патчей; 175 строк применения по пакетам. Это не число проверенных APK.
+**Bundle `1.5.0-beta.2` — beta.** 89 определений патчей; 177 строк применения по пакетам. Это не число проверенных APK.
 
 Версии ниже — ограничения выбора патча. Они не подтверждают установку, запуск или отсутствие рекламы.
 Результаты реальных проверок: [статус beta](docs/ru/beta-status.md).
@@ -100,13 +105,14 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 </details>
 
 <details>
-<summary>Beeline — ru.beeline.services (3)</summary>
+<summary>Beeline — ru.beeline.services (4)</summary>
 
 | Патч / ID | Включён по умолчанию | Декларированные версии и versionCode | Назначение |
 |---|---|---|---|
 | **Disable analytics libraries**<br>`shared:disable-analytics-libraries` | Нет (opt-in) | `5.48.5` (ARM64_V8A: 4391, ARMEABI_V7A: 4391, X86: 4391, X86_64: 4391) — experimental<br>`5.52.5` (ARM64_V8A: 4419, ARMEABI_V7A: 4419, X86: 4419, X86_64: 4419) — experimental | Disables analytics event submission while preserving AppMetrica initialization and callback APIs. Experimental; app behaviour requires device verification. |
 | **Disable analytics manifest components**<br>`shared:disable-analytics-manifest-components` | Нет (opt-in) | `5.48.5` (ARM64_V8A: 4391, ARMEABI_V7A: 4391, X86: 4391, X86_64: 4391) — experimental | Optional removal of tracking entry points. Preserves AppMetrica lifecycle components needed by SDK initialization. |
 | **Disable AppsFlyer**<br>`shared:disable-appsflyer` | Нет (opt-in) | `5.48.5` (ARM64_V8A: 4391, ARMEABI_V7A: 4391, X86: 4391, X86_64: 4391) — experimental<br>`5.52.5` (ARM64_V8A: 4419, ARMEABI_V7A: 4419, X86: 4419, X86_64: 4419) — experimental | Disables AppsFlyer attribution/tracking: no-ops its SDK implementation's start() choke point (the actual activation entry point, called directly from app code — not manifest-gated in the v6+ SDK) and disables its install-referrer manifest entries. |
+| **Mask app VPN interface checks**<br>`shared:mask-app-vpn-interface-checks` | Нет (opt-in) | `5.52.5` (ARM64_V8A: 4419, ARMEABI_V7A: 4419, X86: 4419, X86_64: 4419) — experimental | Masks fingerprinted tunnel-name comparison results in T-Bank 8.7.1 and Beeline 5.52.5. Preserves interface enumeration, getters, exceptions and unrelated multiplexer branches. Fails on changed bytecode; experimental until device testing. |
 
 </details>
 
@@ -271,7 +277,7 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 </details>
 
 <details>
-<summary>T-Bank — com.idamob.tinkoff.android (8)</summary>
+<summary>T-Bank — com.idamob.tinkoff.android (9)</summary>
 
 | Патч / ID | Включён по умолчанию | Декларированные версии и versionCode | Назначение |
 |---|---|---|---|
@@ -283,6 +289,7 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 | **Disable analytics libraries**<br>`shared:disable-analytics-libraries` | Нет (opt-in) | `8.4.2` (ARM64_V8A: 13282, ARMEABI_V7A: 13282, X86: 13282, X86_64: 13282) — experimental<br>`8.7.1` (ARM64_V8A: 13463, ARMEABI_V7A: 13463, X86: 13463, X86_64: 13463) — experimental | Disables analytics event submission while preserving AppMetrica initialization and callback APIs. Experimental; app behaviour requires device verification. |
 | **Disable analytics manifest components**<br>`shared:disable-analytics-manifest-components` | Нет (opt-in) | `8.4.2` (ARM64_V8A: 13282, ARMEABI_V7A: 13282, X86: 13282, X86_64: 13282) — experimental | Optional removal of tracking entry points. Preserves AppMetrica lifecycle components needed by SDK initialization. |
 | **Disable AppsFlyer**<br>`shared:disable-appsflyer` | Нет (opt-in) | `8.4.2` (ARM64_V8A: 13282, ARMEABI_V7A: 13282, X86: 13282, X86_64: 13282) — experimental<br>`8.7.1` (ARM64_V8A: 13463, ARMEABI_V7A: 13463, X86: 13463, X86_64: 13463) — experimental | Disables AppsFlyer attribution/tracking: no-ops its SDK implementation's start() choke point (the actual activation entry point, called directly from app code — not manifest-gated in the v6+ SDK) and disables its install-referrer manifest entries. |
+| **Mask app VPN interface checks**<br>`shared:mask-app-vpn-interface-checks` | Нет (opt-in) | `8.7.1` (ARM64_V8A: 13463, ARMEABI_V7A: 13463, X86: 13463, X86_64: 13463) — experimental | Masks fingerprinted tunnel-name comparison results in T-Bank 8.7.1 and Beeline 5.52.5. Preserves interface enumeration, getters, exceptions and unrelated multiplexer branches. Fails on changed bytecode; experimental until device testing. |
 
 </details>
 
@@ -343,9 +350,9 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 | Патч / ID | Включён по умолчанию | Декларированные версии и versionCode | Назначение |
 |---|---|---|---|
 | **Remove Wildberries ads**<br>`com.wildberries.ru:remove-wildberries-ads` | Нет (opt-in) | `7.8.3002-rustore` (ARM64_V8A: 61085, ARMEABI_V7A: 61085, X86: 61085, X86_64: 61085) — experimental; Android API ≥ 26<br>`7.8.3002` (ARM64_V8A: 10061085, ARMEABI_V7A: 10061085, X86: 10061085, X86_64: 10061085) — experimental; Android API ≥ 26<br>`7.8.2002-rustore` (ARM64_V8A: 61082, ARMEABI_V7A: 61082, X86: 61082, X86_64: 61082) — experimental; Android API ≥ 26<br>`7.8.2002` (ARM64_V8A: 10061082, ARMEABI_V7A: 10061082, X86: 10061082, X86_64: 10061082) — experimental; Android API ≥ 26<br>`7.8.1002-rustore` (ARM64_V8A: 61079, ARMEABI_V7A: 61079, X86: 61079, X86_64: 61079) — experimental; Android API ≥ 26<br>`7.8.1002` (ARM64_V8A: 10061079, ARMEABI_V7A: 10061079, X86: 10061079, X86_64: 10061079) — experimental; Android API ≥ 26<br>`7.8.0002-rustore` (ARM64_V8A: 61076, ARMEABI_V7A: 61076, X86: 61076, X86_64: 61076) — experimental; Android API ≥ 26<br>`7.8.0002` (ARM64_V8A: 10061076, ARMEABI_V7A: 10061076, X86: 10061076, X86_64: 10061076) — experimental; Android API ≥ 26<br>`7.7.9003-rustore` (ARM64_V8A: 61073, ARMEABI_V7A: 61073, X86: 61073, X86_64: 61073) — experimental; Android API ≥ 26<br>`7.7.9003` (ARM64_V8A: 10061073, ARMEABI_V7A: 10061073, X86: 10061073, X86_64: 10061073) — experimental; Android API ≥ 26<br>`7.7.8001-rustore` (ARM64_V8A: 61069, ARMEABI_V7A: 61069, X86: 61069, X86_64: 61069) — experimental; Android API ≥ 26<br>`7.7.8001` (ARM64_V8A: 10061069, ARMEABI_V7A: 10061069, X86: 10061069, X86_64: 10061069) — experimental; Android API ≥ 26<br>`7.7.7001-rustore` (ARM64_V8A: 61066, ARMEABI_V7A: 61066, X86: 61066, X86_64: 61066) — experimental; Android API ≥ 26<br>`7.7.7001` (ARM64_V8A: 10061066, ARMEABI_V7A: 10061066, X86: 10061066, X86_64: 10061066) — experimental; Android API ≥ 26<br>`7.7.6003-rustore` (ARM64_V8A: 61064, ARMEABI_V7A: 61064, X86: 61064, X86_64: 61064) — experimental; Android API ≥ 26<br>`7.7.6003` (ARM64_V8A: 10061064, ARMEABI_V7A: 10061064, X86: 10061064, X86_64: 10061064) — experimental; Android API ≥ 26<br>`7.7.5003-rustore` (ARM64_V8A: 61060, ARMEABI_V7A: 61060, X86: 61060, X86_64: 61060) — experimental; Android API ≥ 26<br>`7.7.5003` (ARM64_V8A: 10061060, ARMEABI_V7A: 10061060, X86: 10061060, X86_64: 10061060) — experimental; Android API ≥ 26<br>`7.7.4003-rustore` (ARM64_V8A: 61056, ARMEABI_V7A: 61056, X86: 61056, X86_64: 61056) — experimental; Android API ≥ 26<br>`7.7.4003` (ARM64_V8A: 10061056, ARMEABI_V7A: 10061056, X86: 10061056, X86_64: 10061056) — experimental; Android API ≥ 26<br>`7.7.3001-rustore` (ARM64_V8A: 61052, ARMEABI_V7A: 61052, X86: 61052, X86_64: 61052) — experimental; Android API ≥ 26<br>`7.7.3001` (ARM64_V8A: 10061052, ARMEABI_V7A: 10061052, X86: 10061052, X86_64: 10061052) — experimental; Android API ≥ 26<br>`7.7.2001-rustore` (ARM64_V8A: 61050, ARMEABI_V7A: 61050, X86: 61050, X86_64: 61050) — experimental; Android API ≥ 26<br>`7.7.2001` (ARM64_V8A: 10061050, ARMEABI_V7A: 10061050, X86: 10061050, X86_64: 10061050) — experimental; Android API ≥ 26 | Removes Wildberries home banners, grid banners, profile banners, promo headers, product recommendations, and lottery popups. |
-| **Disable analytics libraries**<br>`shared:disable-analytics-libraries` | Нет (opt-in) | `7.8.3002-rustore` (ARM64_V8A: 61085, ARMEABI_V7A: 61085, X86: 61085, X86_64: 61085) — experimental | Disables analytics event submission while preserving AppMetrica initialization and callback APIs. Experimental; app behaviour requires device verification. |
+| **Disable analytics libraries**<br>`shared:disable-analytics-libraries` | Нет (opt-in) | `7.8.3002-rustore` (ARM64_V8A: 61085, ARMEABI_V7A: 61085, X86: 61085, X86_64: 61085) — experimental<br>`7.9.1000-rustore` (ARM64_V8A: 61101, ARMEABI_V7A: 61101, X86: 61101, X86_64: 61101) — experimental | Disables analytics event submission while preserving AppMetrica initialization and callback APIs. Experimental; app behaviour requires device verification. |
 | **Disable analytics manifest components**<br>`shared:disable-analytics-manifest-components` | Нет (opt-in) | `7.8.3002-rustore` (ARM64_V8A: 61085, ARMEABI_V7A: 61085, X86: 61085, X86_64: 61085) — experimental | Optional removal of tracking entry points. Preserves AppMetrica lifecycle components needed by SDK initialization. |
-| **Disable AppsFlyer**<br>`shared:disable-appsflyer` | Нет (opt-in) | `7.8.3002-rustore` (ARM64_V8A: 61085, ARMEABI_V7A: 61085, X86: 61085, X86_64: 61085) — experimental | Disables AppsFlyer attribution/tracking: no-ops its SDK implementation's start() choke point (the actual activation entry point, called directly from app code — not manifest-gated in the v6+ SDK) and disables its install-referrer manifest entries. |
+| **Disable AppsFlyer**<br>`shared:disable-appsflyer` | Нет (opt-in) | `7.8.3002-rustore` (ARM64_V8A: 61085, ARMEABI_V7A: 61085, X86: 61085, X86_64: 61085) — experimental<br>`7.9.1000-rustore` (ARM64_V8A: 61101, ARMEABI_V7A: 61101, X86: 61101, X86_64: 61101) — experimental | Disables AppsFlyer attribution/tracking: no-ops its SDK implementation's start() choke point (the actual activation entry point, called directly from app code — not manifest-gated in the v6+ SDK) and disables its install-referrer manifest entries. |
 
 </details>
 
@@ -456,8 +463,8 @@ Morphe получает prerelease metadata из ветки `dev`. Также д
 | **Spoof network interface MTU**<br>`universal:spoof-network-interface-mtu` | Нет (opt-in) | Без ограничений в декларации; фактическая применимость не подтверждена | Forces NetworkInterface.getMtu() to report the standard Ethernet MTU (1500) instead of a reduced tunnel-typical value, when the call site shows a VPN-detection context. |
 | **Spoof system proxy properties**<br>`universal:spoof-system-proxy-properties` | Нет (opt-in) | Без ограничений в декларации; фактическая применимость не подтверждена | Makes System.getProperty("http.proxyHost") and the other JVM-level proxy property keys return null, as if no proxy/VPN-provided proxy were configured. |
 | **Spoof USB debugging status**<br>`universal:spoof-usb-debugging-status` | Нет (opt-in) | Без ограничений в декларации; фактическая применимость не подтверждена | Spoofs USB debugging and related developer settings through common Android APIs. |
-| **Spoof VPN status**<br>`universal:spoof-vpn-status` | Нет (opt-in) | Без ограничений в декларации; фактическая применимость не подтверждена | Spoofs VPN state through common Android network APIs. |
-| **Spoof VPN telemetry field**<br>`universal:spoof-vpn-telemetry-field` | Нет (opt-in) | Без ограничений в декларации; фактическая применимость не подтверждена | Forces boolean values boxed right after a VPN-flag telemetry key (vpn, is_vpn, is_vpn_on, isVpnConnected, vpn_enabled, vpn_connected) to false, as defense-in-depth alongside Spoof VPN status for apps that cache the VPN flag before reporting it. Default-off: verify against a real decompile of the target app first (see provenance comment). |
+| **Spoof VPN status**<br>`universal:spoof-vpn-status` | Нет (opt-in) | Без ограничений в декларации; фактическая применимость не подтверждена | Masks TRANSPORT_VPN and NOT_VPN through typed runtime guards, plus proven legacy/type and tunnel-name comparisons. Preserves other transports, DNS, routes, interface enumeration and callbacks. Native, reflective and server-side detection is not covered. |
+| **Spoof VPN telemetry field**<br>`universal:spoof-vpn-telemetry-field` | Нет (opt-in) | Без ограничений в декларации; фактическая применимость не подтверждена | Guards proven VPN-key Map.put calls: only Boolean payloads become false. Also masks two verified boolean HTTP VPN headers. Preserves schema objects and unrelated fields; does not claim coverage of every serializer, native sender or server-side decision. |
 
 </details>
 <!-- PATCHES_END -->

@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.5.0-beta.1",
+  "version": "1.5.0-beta.2",
   "patches": [
     {
       "id": "com.avito.android:amoled-dark-theme",
@@ -4892,6 +4892,18 @@
               "isExperimental": true,
               "minSdk": null,
               "description": null
+            },
+            {
+              "version": "7.9.1000-rustore",
+              "versionCodes": {
+                "ARM64_V8A": 61101,
+                "ARMEABI_V7A": 61101,
+                "X86_64": 61101,
+                "X86": 61101
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
             }
           ]
         },
@@ -6354,6 +6366,18 @@
               "isExperimental": true,
               "minSdk": null,
               "description": null
+            },
+            {
+              "version": "7.9.1000-rustore",
+              "versionCodes": {
+                "ARM64_V8A": 61101,
+                "ARMEABI_V7A": 61101,
+                "X86_64": 61101,
+                "X86": 61101
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
             }
           ]
         },
@@ -6619,6 +6643,61 @@
       "options": []
     },
     {
+      "id": "shared:mask-app-vpn-interface-checks",
+      "name": "Mask app VPN interface checks",
+      "description": "Masks fingerprinted tunnel-name comparison results in T-Bank 8.7.1 and Beeline 5.52.5. Preserves interface enumeration, getters, exceptions and unrelated multiplexer branches. Fails on changed bytecode; experimental until device testing.",
+      "default": false,
+      "category": null,
+      "dependencies": [],
+      "compatiblePackages": [
+        {
+          "packageName": "com.idamob.tinkoff.android",
+          "name": "T-Bank",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "targets": [
+            {
+              "version": "8.7.1",
+              "versionCodes": {
+                "ARM64_V8A": 13463,
+                "ARMEABI_V7A": 13463,
+                "X86_64": 13463,
+                "X86": 13463
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "packageName": "ru.beeline.services",
+          "name": "Beeline",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "targets": [
+            {
+              "version": "5.52.5",
+              "versionCodes": {
+                "ARM64_V8A": 4419,
+                "ARMEABI_V7A": 4419,
+                "X86_64": 4419,
+                "X86": 4419
+              },
+              "isExperimental": true,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "id": "universal:disable-adjust",
       "name": "Disable Adjust",
       "description": "Disables Adjust attribution manifest entry points.",
@@ -6761,7 +6840,7 @@
     {
       "id": "universal:spoof-vpn-status",
       "name": "Spoof VPN status",
-      "description": "Spoofs VPN state through common Android network APIs.",
+      "description": "Masks TRANSPORT_VPN and NOT_VPN through typed runtime guards, plus proven legacy/type and tunnel-name comparisons. Preserves other transports, DNS, routes, interface enumeration and callbacks. Native, reflective and server-side detection is not covered.",
       "default": false,
       "category": null,
       "dependencies": [],
@@ -6771,7 +6850,7 @@
     {
       "id": "universal:spoof-vpn-telemetry-field",
       "name": "Spoof VPN telemetry field",
-      "description": "Forces boolean values boxed right after a VPN-flag telemetry key (vpn, is_vpn, is_vpn_on, isVpnConnected, vpn_enabled, vpn_connected) to false, as defense-in-depth alongside Spoof VPN status for apps that cache the VPN flag before reporting it. Default-off: verify against a real decompile of the target app first (see provenance comment).",
+      "description": "Guards proven VPN-key Map.put calls: only Boolean payloads become false. Also masks two verified boolean HTTP VPN headers. Preserves schema objects and unrelated fields; does not claim coverage of every serializer, native sender or server-side decision.",
       "default": false,
       "category": null,
       "dependencies": [],

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "beta_version": "1.5.0-beta.1",
+  "beta_version": "1.5.0-beta.2",
   "date": "2026-12-02",
-  "source_link_note": "Public original APK links returned by RuStore for these versionCodes. Metadata and HEAD sizes match the uploaded inputs; remote APK bytes were not downloaded, so remote SHA-256 identity is not independently verified. Re-check the SHA-256 after downloading.",
+  "source_link_note": "Public original APK links returned by RuStore for these versionCodes. The original 19 user-supplied APKs retain their metadata/HEAD evidence; CDN bodies for those files were not re-downloaded. Wildberries is a separate official download verified from the downloaded bytes, manifest, ZIP and APK signature. Its previously unavailable user attachment was not read or recovered. Re-check SHA-256 after downloading.",
   "applications": [
     {
       "name": "Avito",
@@ -501,6 +501,57 @@
         }
       ],
       "runtime_tested": false
+    },
+    {
+      "name": "Wildberries",
+      "package": "com.wildberries.ru",
+      "version_name": "7.9.1000-rustore",
+      "version_code": "61101",
+      "input_source": "official original downloaded from public RuStore CDN because the user attachment was unavailable; attachment byte identity is unknown",
+      "official_source_page": "https://www.rustore.ru/catalog/app/com.wildberries.ru",
+      "exact_version_download_url": "https://static.rustore.ru/2026/12/1/57/4a557c23-7f09-46b7-bee1-9f9a75091e68.apk",
+      "parts": [
+        {
+          "file": "com.wildberries.ru-7.9.1000-rustore.apk",
+          "size_bytes": 387948704,
+          "sha256": "d71eb22b122a60badef7faa188a63ed33fd667e40bf344b681af838160199948",
+          "split": null,
+          "native_abis": [
+            "arm64-v8a",
+            "armeabi-v7a",
+            "x86",
+            "x86_64"
+          ],
+          "certificate_sha256": [
+            "9588950fff4e9598e2b23eeb999bf58a033f7c54badf6a8acda22dcd79e164bc"
+          ],
+          "apk_signature_verified": true,
+          "source_url": "https://static.rustore.ru/2026/12/1/57/4a557c23-7f09-46b7-bee1-9f9a75091e68.apk",
+          "source_content_length": 387948704,
+          "source_sha256_verified": true,
+          "source_download_verified": true,
+          "source_upstream_hash": {
+            "value": "8f7e4e7801e52af9",
+            "algorithm": "not established; 16 hexadecimal characters; not SHA-256"
+          },
+          "min_sdk": "26",
+          "target_sdk": "36"
+        }
+      ],
+      "runtime_tested": false,
+      "source_verification": {
+        "checked_at_utc": "2026-12-02T17:16:48.682056+00:00",
+        "api": "https://backapi.rustore.ru/applicationData/v2/download-link",
+        "app_id": 234943,
+        "version_id": 2064994960,
+        "remote_apk_bytes_downloaded": 387948704,
+        "remote_sha256_verified": true,
+        "zip_crc_verified": true,
+        "signature_schemes_verified": [
+          "v2"
+        ],
+        "attachment_was_available": false
+      }
     }
   ],
   "unavailable_uploads": [
@@ -513,5 +564,26 @@
     "lookup_client_commit": "ffb55d3a10be6e4570049a3e83bcdfa45d67f9a7",
     "remote_apk_bytes_downloaded": 0,
     "remote_sha256_verified": false
-  }
+  },
+  "unavailable_upload_resolutions": [
+    {
+      "file": "com.wildberries.ru-7.9.1000-rustore.apk",
+      "attachment_was_available": false,
+      "resolution": "downloaded_official_original",
+      "package": "com.wildberries.ru",
+      "version_name": "7.9.1000-rustore",
+      "version_code": "61101",
+      "downloaded_sha256": "d71eb22b122a60badef7faa188a63ed33fd667e40bf344b681af838160199948",
+      "matches_unavailable_attachment_bytes": "not established"
+    }
+  ],
+  "input_summary": {
+    "applications": 10,
+    "apk_files": 20,
+    "user_supplied_apk_files": 19,
+    "officially_downloaded_apk_files": 1,
+    "unavailable_user_attachments": 1,
+    "runtime_tested_applications": 0
+  },
+  "source_link_verification_scope": "The unchanged source_link_verification object describes only the original 19 uploaded APKs. Official download verification for Wildberries is recorded in its application.source_verification object."
 }
