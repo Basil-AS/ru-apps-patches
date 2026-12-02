@@ -20,7 +20,7 @@
 | Ресурсы | 228 532 res/assets entries сохранены относительно patch input; ART profiles учтены отдельно |
 | Merge и DEX | 8 проверок значений ARSC для split merge; 0 удалённых исходных DEX-методов |
 | Происхождение | 15 standalone `31284` + 10 CI `31284` + 1 новый Пэй CI `6716` |
-| Проверки кода | 103 JVM и 52 Python PASS на CI `6716`; текущий локальный прогон — 56 Python PASS; GitHub CI дополнения ожидается |
+| Проверки кода | 103 JVM и 56 Python PASS на CI `7252394`; metadata приняты реальным Java-парсером |
 
 [Общая сводка 26 сборок](apk-build-validation.md) и [машинный отчёт](apk-build-validation.json)
 содержат точные input/output SHA, profiles, signer, bundle/source и validator provenance.
@@ -30,8 +30,11 @@
 и успешная проверка Android runtime verifier этим результатом не заявляются.
 
 На API 36 прошли пять [контролей совместной установки Погоды и оригинальной Музыки](yandex-install-conflict.md).
-Процесс патченной Погоды наблюдался 60 секунд, но оставался на `SplashActivity`.
-Контрольный запуск оригинала добавлен в сценарий; результат сравнения ещё ожидается.
+В [прямом сравнении](yandex-original-patched-api36.json) оригинал дошёл до `ContainerActivity`
+и экрана первого запуска, а патченный контроль 60 секунд оставался на `SplashActivity`.
+Оба процесса были живы, crash buffers успешно очищены/прочитаны и остались пустыми.
+Это подтверждённая разница запуска; источник различия локализуется отдельными контролями
+подписи, пересборки, permission и выбранных патчей.
 [AppsFlyer no-op proof](weather-appsflyer-callback-audit.md) исключает конкретную гипотезу
 подавленного этим патчем callback в Погоде. AliExpress на realme остаётся нерешённым:
 [Android CI](android-ci-diagnosis.md) ограничен падением самого оригинала в native translation.
@@ -207,6 +210,12 @@ APK и ключи в этот каталог не помещаются. Для �
 
 ## Дополнительные проверки
 
+- [Погода: потребители рекламных условий и стартовый барьер](weather-ad-gates-consumer-audit.md).
+- [Погода: сохранность AppMetrica callbacks](weather-appmetrica-callback-audit.md).
+- [Погода: сравнение 43 539 конфигураций ресурсов](weather-final-resource-comparison.json).
+- [AliExpress: сохранность payload при контрольной переподписи](aliexpress-resigning-payload-proof.json).
+- [Финальный feature CI: 103 JVM, 56 Python, точные артефакты и дата metadata](beta3-feature-ci-verification.json).
+- [Готовые API-клиенты RuStore и Google Play: проверенные ответы и ограничения](store-api-integration.md).
 - [Morphe: исправление beta feed и возврата к 1.4.0](morphe-beta-feed.md).
 - [Firebase и сохранение push consent](firebase-push-regression.md).
 - [Штатный CI и сопоставление локального toolchain](ci-local-build-comparison.md).

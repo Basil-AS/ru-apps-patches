@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "analysis_date": "2026-12-02",
-  "status": "static_source_sink_analysis; runtime_pending",
+  "status": "static_source_sink_analysis; coinstallation_confirmed; six_patch_profile_startup_difference_observed; ad_functionality_unverified",
   "inputs": [
     {
       "file": "ru.yandex.weatherplugin-26.11.32.apk",
@@ -897,5 +897,75 @@
       "morphe_patcher": "1.15.1",
       "smali": "d92701d947"
     }
+  },
+  "android_startup_comparison": {
+    "date": "2026-12-02",
+    "classification": "modified_profile_did_not_reach_original_container_within_60_seconds",
+    "workflow_url": "https://github.com/Basil-AS/ru-apps-patches/actions/runs/46959818238/job/143744342691",
+    "pull_request_head_commit": "7252394921a51871893e999c709708df2309cafb",
+    "checkout_merge_commit": "0abbcd2bbfcdd1c7f0beee019f7158c335d4185c",
+    "bundle_source_commit": "31284f954a57913df07caa4dc8f55b91aa314b57",
+    "bundle_sha256": "59eedb477f341caafca7f62da508c7dc67f892355a50e7f048afe178fc136b1c",
+    "artifact_id": 15649416721,
+    "artifact_zip_sha256": "8a96735d1a07ed1818c0b6825dd59d1b730dce5f7f1b4b40923a8cc692a6e5da",
+    "sanitized_report": "yandex-original-patched-api36.json",
+    "sanitized_report_sha256": "15be130eb8ea42793cae06dbb694660adbf45dd5edc87f0d4de9c1a3bf7ae8c8",
+    "coinstall_verdict": "confirmed_conflict_and_patched_coinstallation",
+    "all_five_expected_install_results_observed": true,
+    "system_server_unchanged_in_all_cases": true,
+    "original_classification": "process_survived_60_seconds",
+    "patched_classification": "process_survived_60_seconds",
+    "original_foreground_components": [
+      "ru.yandex.weatherplugin/.newui.container.ContainerActivity"
+    ],
+    "patched_foreground_components": [
+      "ru.yandex.weatherplugin/.ui.common.activity.SplashActivity"
+    ],
+    "original_ui": {
+      "classification": "captured",
+      "node_count": 16,
+      "label_count": 9,
+      "label_categories": [
+        "accept_or_agree",
+        "continue_or_start",
+        "location_permission",
+        "permission_choice",
+        "privacy_or_terms"
+      ],
+      "weather_nodes_present": true,
+      "system_permission_nodes_present": false,
+      "arbitrary_text_exported": false
+    },
+    "patched_ui": {
+      "classification": "dump_unreadable",
+      "timeout": false
+    },
+    "original_crash_buffer": {
+      "cleared": true,
+      "clear_exit_code": 0,
+      "clear_timeout": false,
+      "read_succeeded": true,
+      "read_exit_code": 0,
+      "read_timeout": false
+    },
+    "patched_crash_buffer": {
+      "cleared": true,
+      "clear_exit_code": 0,
+      "clear_timeout": false,
+      "read_succeeded": true,
+      "read_exit_code": 0,
+      "read_timeout": false
+    },
+    "working_startup_confirmed_for_modified_profile": false,
+    "causal_attribution_isolated": false,
+    "functional_tested": false,
+    "ads_visual_check": false,
+    "sso_tested": false,
+    "limitations": [
+      "The observed difference is between the vendor original and a newly signed APK with the six selected patches; signature, permission and patch effects have not yet been separated.",
+      "Process survival is not evidence that the modified application completed startup.",
+      "The patched UI dump was unreadable; this does not establish that the screen was blank.",
+      "Forecast operation, account login, ads and ARM64-device stability were not verified."
+    ]
   }
 }
