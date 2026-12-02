@@ -52,8 +52,9 @@ def api_pages(path: str) -> list[dict]:
 
 
 def select(repository: str, source_sha: str) -> tuple[dict, dict]:
-    query = urlencode({"head_sha": source_sha, "branch": "main", "event": "push", "per_page": 100})
-    pages = api_pages(f"repos/{repository}/actions/workflows/{WORKFLOW}/runs?{query}")
+    # Filtered run indexes can omit a fresh successful run. Paginate this
+    # workflow's complete history and enforce all source constraints locally.
+    pages = api_pages(f"repos/{repository}/actions/workflows/{WORKFLOW}/runs?per_page=100")
     run = select_run([run for page in pages for run in page.get("workflow_runs", [])], source_sha)
     query = urlencode({"name": f"patch-bundle-{source_sha}", "per_page": 100})
     pages = api_pages(f"repos/{repository}/actions/runs/{run['id']}/artifacts?{query}")

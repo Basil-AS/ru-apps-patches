@@ -1,5 +1,7 @@
 import unittest
-from select_main_ci_artifact import select_artifact, select_run
+from unittest.mock import patch
+
+from select_main_ci_artifact import select, select_artifact, select_run
 
 
 SOURCE = "a" * 40
@@ -16,6 +18,29 @@ def artifact(**changes):
 
 
 class MainCiArtifactTests(unittest.TestCase):
+    def test_queries_unfiltered_workflow_history_then_filters_locally(self):
+        repository = "owner/repo"
+        runs_path = "repos/owner/repo/actions/workflows/ci.yml/runs?per_page=100"
+        artifacts_path = f"repos/owner/repo/actions/runs/101/artifacts?name=patch-bundle-{SOURCE}&per_page=100"
+
+        def response(path):
+            if path == runs_path:
+                # The fresh main run exists only in the complete run history;
+                # the server-side filtered index below has not included it yet.
+                return [{"workflow_runs": [run(id=102, head_branch="dev")]},
+                        {"workflow_runs": [run()]}]
+            if path == artifacts_path:
+                return [{"artifacts": [artifact()]}]
+            if "/runs?" in path:
+                return [{"workflow_runs": []}]
+            self.fail(f"Unexpected API request: {path}")
+
+        with patch("select_main_ci_artifact.api_pages", side_effect=response) as pages:
+            selected_run, selected_artifact = select(repository, SOURCE)
+        self.assertEqual(101, selected_run["id"])
+        self.assertEqual(201, selected_artifact["id"])
+        self.assertEqual([runs_path, artifacts_path], [call.args[0] for call in pages.call_args_list])
+
     def test_selects_exact_successful_main_push_among_unrelated_runs(self):
         selected = select_run([run(id=102, head_branch="beta"), run(id=103, head_sha="b" * 40), run()], SOURCE)
         self.assertEqual(101, selected["id"])
