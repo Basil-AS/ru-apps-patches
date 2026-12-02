@@ -1,6 +1,7 @@
 package app.privacy.patches.analytics.jl4ctuk
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.shared.intConstant
@@ -36,7 +37,13 @@ internal fun MutableMethod.disableSendingBeforeConstructorReturns(): Int {
     """.trimIndent()
     val exits = code.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }.map { it.index }
     if (exits.isEmpty()) throw PatchException("Config constructor has no normal return")
-    exits.asReversed().forEach { addInstructions(it, instructions) }
+    val gate = instructions.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+    exits.asReversed().forEach { index ->
+        // Keep the original return's MethodLocation: existing branches must
+        // enter the gate, not skip it and land on the relocated return.
+        replaceInstruction(index, gate.first())
+        addInstructions(index + 1, (gate.drop(1) + "return-void").joinToString("\n"))
+    }
     return exits.size
 }
 

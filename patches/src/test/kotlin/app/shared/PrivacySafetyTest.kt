@@ -12,6 +12,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
@@ -74,6 +75,20 @@ class PrivacySafetyTest {
         instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }.forEach {
             assertEquals(Opcode.IPUT_OBJECT, instructions[it.index - 1].opcode)
         }
+    }
+
+    @Test
+    fun `branch to constructor return enters sending gate instead of bypassing it`() {
+        val target = method(body = listOf(
+            ImmutableInstruction10t(Opcode.GOTO, 1),
+            ImmutableInstruction10x(Opcode.RETURN_VOID),
+        ))
+        target.disableSendingBeforeConstructorReturns()
+        val instructions = target.implementation!!.instructions.toList()
+        assertEquals(1, (instructions.first() as OffsetInstruction).codeOffset)
+        assertEquals(Opcode.SGET_OBJECT, instructions[1].opcode)
+        assertEquals(Opcode.IPUT_OBJECT, instructions[2].opcode)
+        assertEquals(Opcode.RETURN_VOID, instructions[3].opcode)
     }
 
     @Test

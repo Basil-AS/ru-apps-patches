@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,8 +23,10 @@ def bundle_manifest(path: Path) -> dict[str, str]:
             raise ValueError("Patch bundle ZIP integrity check failed")
         if "classes.dex" not in archive.namelist():
             raise ValueError("Patch bundle has no Android DEX")
-        raw = archive.read("META-INF/MANIFEST.MF").decode("utf-8")
-    unfolded = re.sub(r"\r?\n ", "", raw)
+        raw = archive.read("META-INF/MANIFEST.MF")
+    # JAR manifests fold at byte boundaries, including inside a UTF-8 character.
+    # Join continuation bytes before decoding the header values.
+    unfolded = re.sub(rb"(?:\r\n|\n|\r) ", b"", raw).decode("utf-8")
     return dict(line.split(": ", 1) for line in unfolded.splitlines() if ": " in line)
 
 
@@ -40,6 +43,15 @@ def validate_bundle(path: Path, version: str, patch_list: dict) -> dict[str, str
     if not all(identities) or len(identities) != len(set(identities)):
         raise ValueError("Patch identities must be present and unique")
     return manifest
+
+
+def source_timestamp(root: Path, source_sha: str) -> str:
+    epoch = os.environ.get("SOURCE_DATE_EPOCH") or subprocess.check_output(
+        ["git", "show", "-s", "--format=%ct", source_sha], cwd=root, text=True,
+    ).strip()
+    if not re.fullmatch(r"[0-9]+", epoch):
+        raise ValueError("Invalid source commit timestamp")
+    return datetime.fromtimestamp(int(epoch), timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def prepare(output: Path, root: Path = ROOT) -> dict:
@@ -61,7 +73,7 @@ def prepare(output: Path, root: Path = ROOT) -> dict:
     digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
     metadata = {
         "version": version,
-        "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "created_at": source_timestamp(root, source_sha),
         "download_url": f"https://github.com/{repository}/releases/download/v{version}/{bundle.name}",
         "signature_download_url": "",
         "description": "BETA — experimental patch bundle. APK installation, startup and application behaviour require separate per-app verification. See the beta status report; no blanket stability claim.",

@@ -41,6 +41,32 @@ def api(path: str, payload: dict | None = None, method: str | None = None) -> di
     return json.loads(gh(*args, payload=payload))
 
 
+def tag_commit(repository: str, tag: str) -> str | None:
+    try:
+        obj = api(f"repos/{repository}/git/ref/tags/{tag}")["object"]
+    except subprocess.CalledProcessError as exc:
+        if "HTTP 404" in (exc.stderr or ""):
+            return None
+        raise
+    # Annotated tags can point at another tag. Reject non-commit or excessive chains.
+    for _ in range(10):
+        if obj["type"] == "commit":
+            return obj["sha"]
+        if obj["type"] != "tag":
+            break
+        obj = api(f"repos/{repository}/git/tags/{obj['sha']}")["object"]
+    raise ValueError("Release tag does not resolve to a commit")
+
+
+def ensure_source_tag(repository: str, tag: str, source_sha: str) -> None:
+    commit = tag_commit(repository, tag)
+    if commit is None:
+        api(f"repos/{repository}/git/refs", {"ref": f"refs/tags/{tag}", "sha": source_sha}, method="POST")
+        commit = tag_commit(repository, tag)
+    if commit != source_sha:
+        raise ValueError("Release tag does not point to the tested source commit; bump the beta version")
+
+
 def checked_assets(directory: Path, source_sha: str) -> tuple[dict, list[Path]]:
     metadata = json.loads((directory / "patches-bundle.json").read_text())
     version = metadata.get("version", "")
@@ -91,6 +117,7 @@ def publish(directory: Path) -> None:
         raise ValueError("Publishing is restricted to the tested beta branch commit")
     metadata, assets = checked_assets(directory, source_sha)
     tag = "v" + metadata["version"]
+    ensure_source_tag(repository, tag, source_sha)
     releases = json.loads(gh("release", "list", "--repo", repository, "--limit", "100", "--json", "tagName"))
     exists = any(release["tagName"] == tag for release in releases)
     with tempfile.TemporaryDirectory() as temp:
@@ -108,19 +135,28 @@ def publish(directory: Path) -> None:
         )
         if exists:
             release = json.loads(gh("release", "view", tag, "--repo", repository,
-                                    "--json", "targetCommitish,isDraft,isPrerelease"))
-            if release["targetCommitish"] != source_sha or not release["isPrerelease"]:
-                raise ValueError("Existing tag belongs to another commit/channel; bump the beta version")
+                                    "--json", "isDraft,isPrerelease,assets"))
+            if not release["isPrerelease"]:
+                raise ValueError("Existing release belongs to the stable channel; bump the beta version")
             if release["isDraft"]:
                 gh("release", "upload", tag, *map(str, assets), "--repo", repository, "--clobber")
             else:
-                gh("release", "download", tag, "--repo", repository,
-                   "--pattern", "SHA256SUMS", "--dir", temp)
-                if (temp_path / "SHA256SUMS").read_bytes() != (directory / "SHA256SUMS").read_bytes():
-                    raise ValueError("Published release is immutable; bump the beta version")
+                # A full workflow retry can rebuild different ZIP timestamps. Preserve
+                # the already published bytes for this exact tag/source, and verify
+                # their public manifest before retrying only the feed updates.
+                expected_names = {asset.name for asset in assets}
+                if {asset["name"] for asset in release["assets"]} != expected_names:
+                    raise ValueError("Published release assets do not match the public allowlist")
+                published = temp_path / "published"
+                published.mkdir()
+                patterns = [value for name in sorted(expected_names) for value in ("--pattern", name)]
+                gh("release", "download", tag, "--repo", repository, *patterns, "--dir", str(published))
+                metadata, _ = checked_assets(published, source_sha)
+                if metadata["version"] != tag.removeprefix("v"):
+                    raise ValueError("Published metadata version does not match the release tag")
         else:
             gh("release", "create", tag, *map(str, assets), "--repo", repository,
-               "--target", source_sha, "--title", f"{tag} (beta)", "--notes-file", str(notes),
+               "--verify-tag", "--target", source_sha, "--title", f"{tag} (beta)", "--notes-file", str(notes),
                "--draft", "--prerelease", "--latest=false")
         gh("release", "edit", tag, "--repo", repository, "--draft=false", "--prerelease", "--latest=false")
     for branch in ("dev", "beta"):
