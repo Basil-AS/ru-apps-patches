@@ -1,0 +1,176 @@
+# Исследование APK и точные beta-профили — 2026-12-02
+
+**19 пользовательских APK разобраны целиком как архивы/manifest/DEX/native entries;
+они образуют 15 пакетов и 16 сочетаний package/versionCode.** МТС и Сбер были
+присланы только как ARM64 config splits. Недостающие точные base и configs
+получены из официального RuStore; повторно скачанные ARM64 файлы совпали с
+пользовательскими по SHA-256. В результате доступны 16 полных входных наборов,
+состоящих из 23 разных файлов (6 дополнительных загрузок включают 2 совпадающих
+пользовательских split).
+
+Это исследование и набор **экспериментальных** профилей. Static pass, APK
+signature verification, запуск приложения и полноценный функциональный результат
+учитываются отдельно. Ни число SDK-классов, ни наличие метода, ни успешная
+сборка не обозначают «всё работает». Mir Pay особенно ограничен защищённым
+native ядром; для банковских операций такой вывод недопустим по одному DEX.
+
+## Где находятся результаты
+
+| Материал | Что он доказывает |
+|---|---|
+| [apk-inventory.json](apk-inventory.json.gz) | Каждый входной файл: SHA, размер, package/version/code, split, SDK levels, manifest, permissions/components, DEX/native SHA, ELF ABI, извлечённые сертификаты и отдельное поле signature verification |
+| [corpus.md](corpus.md) | Детальный разбор Ozon, Ozon Bank, 2GIS, Госуслуг, Mir Pay, Сбера, ВТБ, МТС и МегаФона; ограничения безопасного патчинга |
+| [corpus-evidence.json](corpus-evidence.json.gz) | SDK presence и точные caller/callee references для всех 16 base APK, выбранные тела методов, native loader sites, привязка к SHA |
+| [sdk-entrypoints.json](sdk-entrypoints.json.gz) | Реальные SDK facade/implementation signatures; различие отсутствующего SDK и SDK с изменённым API |
+| [network-security.json](network-security.json) | Декодированные Android network-security XML девяти приложений; manifest flag не подменяет итоговый resource config |
+| [official-sources.json](official-sources.json) | Первичные RuStore URLs/versionId, metadata и явно отмеченная проверка скачанного тела; APK здесь не размещаются |
+| [patch-profiles.json](patch-profiles.json) | Все 16 конкретных beta-профилей без локальных путей и ключей |
+| [yandex-ads.md](yandex-ads.md) | Сравнение старой и новой Погоды, переносимые и непереносимые рекламные механизмы |
+| [yandex-mail-maps.md](yandex-mail-maps.md) | Точные рекламные boundaries Почты/Карт; подписка и рекламная конфигурация разграничены |
+| [yandex-install-conflict.md](yandex-install-conflict.md) | Подтверждённая причина конфликта custom permission при переподписи; ограниченный способ устранения |
+| [app-vpn-extensions.md](app-vpn-extensions.md) | App-specific interface paths и Ozon `x-ad-params`, пропускаемые одними только typed Android guards |
+| [ozon-ad-consumer-proof.json](ozon-ad-consumer-proof.json) | Потребитель четырёх Ozon ad mappers: отказ `canMap` приводит к штатному пустому результату, а не к требованию первого mapper |
+| [aliexpress-crash.md](aliexpress-crash.md) | Отдельный анализ AliExpress: исходные splits, merge/re-sign/patch layers и воспроизводимость вылета |
+
+Исследовательские JSON не содержат APK, private keystore, паролей или локальных
+абсолютных путей. SDK metadata с возможными application keys хранится как тип
+значения и SHA; наличие такой записи не считается наблюдением сетевой отправки.
+
+## Результат по каждому новому набору
+
+«Базовый профиль» ниже означает `Disable AppsFlyer`, `Disable analytics libraries`,
+`Spoof VPN status`, `Spoof VPN telemetry field`. Некоторые его части могут быть
+безопасным no-op: поле applicability в JSON указывает найденные реальные точки.
+Список выбранных патчей не является итогом runtime теста.
+
+| Приложение / versionCode | Конкретное изменение поверх базового профиля | Существенная граница результата |
+|---|---|---|
+| 2GIS **7.32.0.641.22** / `282010641` | Два точных interface detectors: собственный `DeviceState` и AppsFlyer alias | Реальная map-реклама находится также в native core; подтверждённого универсального выключателя pins нет |
+| МегаФон **4.71.0** / `42400552` | Базовый профиль; AppMetrica/MyTracker подтверждены app-origin callers | AppsFlyer отсутствует; рекламный UI gate отдельно не подтверждён |
+| Мой МТС **6.81** / `150810035` | Восстановлен полный base+ARM64+xxxhdpi+ru; AppsFlyer/AppMetrica и общий tunnel-name matcher | IP/network enumeration используется также в SSO, WebView confirmation и 3DS; не удаляется повсюду |
+| Mir Pay **1.66.5.350** / `415` | Видимый AppMetrica и Java network path; Firebase flags частично уже false в исходнике | 2044 из 2069 видимых классов — AppMetrica; `ProtectedMirApplication` загружает `libgp`. Переподпись, native checks и платежи не доказаны |
+| Ozon **19.45.0** / `2733` | 4 ad-mapper predicates, AppsFlyer tunnel comparison, точный `scoped` header sink | Старый широкий ad/checkout patch на эту версию не распространён; checkout и все рекламные поверхности требуют runtime проверки |
+| Ozon Bank **19.45.0** / `16030356` | `scoped` serialization в `x-ad-params` | Нет AppMetrica/MyTracker facades; общие analytics flags не равны удалению собственных telemetry modules или promo UI |
+| Госуслуги **28.0.1.9934-rustore** / `9934` | Базовый профиль с сохранением AppMetrica activation | Криптография, документы, авторизация и native paths не проверяются существованием SDK-классов |
+| Сбер **17.15.0** / `2026062517` | Получен base; exact `getByName("tun0")` detector | AppsFlyer/AppMetrica/MyTracker marker classes отсутствуют; есть Firebase flags и собственные/нативные подсистемы. Kaspersky UI removal на новую версию не включён |
+| ВТБ **20.22.0.3** / `2090141620` | Базовый профиль; AppMetrica wrapper подтверждён | Нет доказанного рекламного UI gate; crypto, biometrics и цифровой рубль не подвергаются общим заглушкам |
+| Яндекс Почта **9.33.0** / `127238` | `Disable Yandex Mail ad availability`; credential permission fix | Использованы конечные ad-availability результаты, не IAP entitlement; account/SSO требуют проверки |
+| Яндекс Музыка **2026.11.3 #173.1rur** / `24026582` | Базовый профиль; credential permission fix | Подписка/платный контент не меняются; отдельное рекламное правило этой версии не заявлено |
+| Яндекс Электрички **3.75.0** / `35000067` | Базовый профиль; credential permission fix | Наличие Yandex Ads SDK не доказывает безопасный общий ad gate |
+| Яндекс Go **5.98.6** / `30128766` | Базовый профиль; credential permission fix | AppMetrica/Adjust/Yandex Ads presence не означает, что весь SDK можно безопасно удалить; заказ поездки не проверен |
+| Яндекс Погода **25.8.20** / `250080020` | `Disable Yandex Weather ads`; credential permission fix | Старый пользовательский вход; официальный исторический download URL не подтверждён |
+| Яндекс Погода **26.11.32** / `260110032` | Точный современный профиль `Disable Yandex Weather ads`; credential permission fix | Сопоставлена обычная рекламная конфигурация; факт сборки не заменяет проверки разных экранов |
+| Яндекс Карты **31.1.5** / `739740290` | `Disable Yandex Maps advert layers`; exact AppsFlyer 7 stopped-state path; credential permission fix | Три обычных ad-layer flags, не все баннеры; AppMetrica/native/серверная логика остаётся отдельной областью проверки |
+
+### AppsFlyer: исправлена несовместимость нового API
+
+В пяти новых APK подтверждена прежняя concrete signature
+`start(Context, String, AppsFlyerRequestListener)`. В Картах 31.1.5 SDK 7.0.1.386
+использует другой listener package и два overload: `start()` / `start(listener)`.
+Старый patch должен был отклонить эту форму, а не молча объявить успех.
+
+Новое точное расширение сохраняет `init`, session-ready checks, session state,
+queued requests и callback paths. По восьми method fingerprints подтверждён
+внутренний stopped-state getter. Меняется только его нормальный результат;
+исходные state/parity writes и throw path остаются. SDK самостоятельно выдаёт
+`onError(11, ...)` в проверенном stopped-request path. Подмена успешного callback
+не производится. Это подробно зафиксировано в
+[maps-appsflyer7.json](maps-appsflyer7.json.gz), а не обобщено на произвольные SDK 7.
+
+### Аналитика и функциональные SDK
+
+Присутствие Firebase/Huawei/RuStore не означает, что весь namespace относится
+к рекламе. Push, авторизация, установка и аналитика используют разные API.
+В Сбере, Ozon и Ozon Bank отсутствие AppMetrica/MyTracker означает, что общий
+analytics patch не выключает их несуществующие facades; остаются manifest
+collection flags и другие отдельно подтверждённые SDK. Mir Pay содержит
+видимый AppMetrica вокруг защищённого приложения: исследовать его полностью
+только Java-инструментом невозможно.
+
+### Установка Яндекса рядом с оригинальными приложениями
+
+В семи Yandex APK проверена собственная декларация
+`com.yandex.permission.READ_CREDENTIALS` с `signature` protection level.
+После переподписи этот общий permission name может конфликтовать с уже
+установленным оригинальным приложением. `Fix Yandex credential permission conflict`
+удаляет только точную собственную декларацию. Запрашиваемое permission и
+component/provider access gates сохраняются. Новая подпись не приобретает
+права оригинальной и не получает обещание работающего межприложенного SSO.
+Требование удалять Метро не используется как способ обхода конфликта.
+
+## Проверки сборочного пути
+
+`scripts/build_apk_corpus.py` принимает explicit input SHA/size/certificate и
+конкретные имена патчей; не использует force-version. Он отдельно проверяет
+исходные подписи, согласованность split identity, полноту merge payload,
+точное выполнение выбранного набора, подпись результата, manifest changes,
+DEX checksums, сохранность native и ресурсов, отсутствие удалённых исходных
+методов. Runtime/account/payment/VPN-network flags остаются false до реального
+соответствующего испытания. Повторный запуск не переиспользует static verdict
+от другой версии самого валидатора. SHA валидатора фиксируется один раз при
+загрузке процесса, чтобы правка файла во время долгой сборки не изменила
+идентичность уже исполняемого кода в отчёте.
+
+Отдельно сохраняются исходные полные manifest attributes двух ключей:
+`firebase_data_collection_default_enabled` и
+`firebase_messaging_auto_init_enabled`. Сравнение учитывает отсутствие записи,
+resource reference и явное значение. Это закрывает найденную регрессию общей
+Firebase collection policy, от которой FCM может наследовать auto-init;
+подробности в [firebase-push-regression.md](firebase-push-regression.md).
+
+В реальном pipeline probe на Mir Pay с beta.2 bundle применены только
+`Spoof VPN status` и `Disable Firebase telemetry`. Установлено:
+
+- Morphe 2.6.0 выдаёт ожидаемую JSON schema `success`, `appliedPatches`,
+  `failedPatches`, `stepResults`; проверенный файл не имел BOM.
+- Сохранены все 38 native entries и 3213 исходных res/assets entries.
+- Morphe добавляет `assets/art-profile/baseline.prof`. Этот точный ART profile
+  теперь учитывается отдельно с SHA; иначе валидатор ошибочно отвергал корректный
+  результат как посторонний изменённый asset.
+- Method diff: 8553 → 8559 методов, 1 изменён, 6 добавлены, 0 удалены. Это
+  проверка структурного поведения pipeline, не пользовательский beta.3 artifact
+  и не доказательство запуска Mir Pay.
+- При разборе Java helper output учитываются реально встречающиеся VM warnings
+  перед JSON. Для summary требуется ровно одна JSON-record.
+- Validator разрешает удаление только ожидаемой credential declaration при
+  выбранном патче; удаление без этого патча и изменение другой declaration
+  проверено и отклоняется.
+
+Для четырёх split-наборов (МТС, Ozon, Госуслуги, Сбер) пересечений native/res/assets
+paths между частями не обнаружено. Контроль исходных частей относительно merged
+APK нужен отдельно от сравнения merged → patched, иначе ошибка merge могла бы
+стать незаметной «нормой» для дальнейших проверок.
+
+Для split merge дополнительно сравниваются типизированные значения
+`resources.arsc` с полным configuration identity, включая locale script/variant.
+Разрешены только удаление `splits0`, реально связанного с исходным manifest
+`com.android.vending.splits`, и соответствующий `res/xml/splits0.xml`, если
+merger удалил эту manifest-запись. Иные исчезнувшие, добавленные или изменённые
+значения отклоняются. Реальный Сбер merge probe дал 43 184 → 43 183
+конфигурации: conflicts/changed/added = 0, пропал только этот индекс splits.
+Все native и остальные res/assets сохранили байты; проверка отклонила
+искусственное удаление другой native library и другого resource entry.
+
+## Как читать уровень готовности
+
+Входная идентичность, статическое доказательство, применение патча, валидная
+подпись, установка, cold start и функциональный сценарий — разные результаты.
+Публичный отчёт сборки должен приводить SHA исходников/результата и exact profile;
+отдельный runtime отчёт — Android/ABI/способ установки и сценарий. Работу входа,
+маршрута, покупки, пушей или оплаты нельзя устанавливать по отсутствию DEX ошибок.
+
+APK и ключи в этот каталог не помещаются. Для самостоятельного получения
+исходников публикуются официальные ссылки и ожидаемые версии/SHA. Идеи,
+несовпадающие fingerprints, ошибки установки и crash logs следует связывать
+с конкретным package/versionCode и набором патчей в Issues проекта.
+
+## Полные машинные доказательства
+
+Большие таблицы сохранены без потерь в `.json.gz`; это обычный gzip с исходным JSON, не сокращённая выборка. [Контрольные суммы](compressed-evidence.json) указаны отдельно для архива и распакованного JSON. Пример чтения: `json.load(gzip.open("apk-inventory.json.gz", "rt"))`. Разбор по приложениям доступен также в читаемом [corpus.md](corpus.md).
+
+## Дополнительные проверки
+
+- [Firebase и сохранение push consent](firebase-push-regression.md).
+- [Штатный CI и сопоставление локального toolchain](ci-local-build-comparison.md).
+- [AliExpress: диагностика установки и запуска на API 30/36](android-ci-diagnosis.md).
+- [Профили повторной сборки предыдущих десяти приложений](previous-patch-profiles.json).
