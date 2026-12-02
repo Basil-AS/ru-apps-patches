@@ -23,9 +23,10 @@ REPORT = ROOT / 'runtime-report/yandex'
 MUSIC = 'ru.yandex.music'
 WEATHER = 'ru.yandex.weatherplugin'
 PERMISSION = 'com.yandex.permission.READ_CREDENTIALS'
-BUNDLE_SHA = '59eedb477f341caafca7f62da508c7dc67f892355a50e7f048afe178fc136b1c'
-BUNDLE_COMMIT = '31284f954a57913df07caa4dc8f55b91aa314b57'
-BUNDLE_RUN = 46950481161
+BUNDLE_SHA = '864b073d8ddc9a1c0b822eabe64b61318df4bc2cb97da60783b40e7090af710a'
+BUNDLE_COMMIT = '2b0da15710a7f6a1b082ded15cc0f24466cee953'
+BUNDLE_RUN = 46968823378
+BUNDLE_URL = 'https://github.com/Basil-AS/ru-apps-patches/releases/download/v1.5.0-beta.3/patches-1.5.0-beta.3.mpp'
 VENDOR_CERT = 'aca405ded8b25cb2e8c6da69425d2b4307d087c1276fc06ad5942731ccc51dba'
 PATCHES = ['Disable AppsFlyer', 'Disable analytics libraries', 'Spoof VPN status',
            'Spoof VPN telemetry field', 'Disable Yandex Weather ads',
@@ -93,7 +94,7 @@ def prepare(bundle_dir):
     REPORT.mkdir(parents=True, exist_ok=True)
     bundles = list(bundle_dir.rglob('*.mpp'))
     if len(bundles) != 1 or sha(bundles[0]) != BUNDLE_SHA:
-        raise ValueError('Pinned CI bundle missing, ambiguous or SHA-256 mismatch')
+        raise ValueError('Pinned beta bundle missing, ambiguous or SHA-256 mismatch')
     shutil.copyfile(bundles[0], WORK / 'patches.mpp')
     sources = []
     signatures = {}

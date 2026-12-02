@@ -86,13 +86,18 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: platform-tools
-      - name: Fetch the exact tested beta3 bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: patch-bundle-31284f954a57913df07caa4dc8f55b91aa314b57
-          run-id: 46950481161
-          github-token: ${{ github.token }}
-          path: runtime-private/yandex/ci-bundle
+      - name: Fetch the pinned public beta3 bundle
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from android_smoke import download
+          from yandex_install_smoke import BUNDLE_SHA, BUNDLE_URL
+          target = Path('runtime-private/yandex/ci-bundle/patches-1.5.0-beta.3.mpp')
+          target.parent.mkdir(parents=True, exist_ok=True)
+          download(BUNDLE_URL, target, BUNDLE_SHA)
+          PY
       - name: Prepare official inputs and ephemeral signature controls
         run: python scripts/yandex_install_smoke.py prepare
       - name: Enable KVM
@@ -138,13 +143,18 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
           packages: platform-tools
-      - name: Fetch the exact tested beta3 bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: patch-bundle-31284f954a57913df07caa4dc8f55b91aa314b57
-          run-id: 46950481161
-          github-token: ${{ github.token }}
-          path: runtime-private/yandex-startup/ci-bundle
+      - name: Fetch the pinned public beta3 bundle
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from android_smoke import download
+          from yandex_install_smoke import BUNDLE_SHA, BUNDLE_URL
+          target = Path('runtime-private/yandex-startup/ci-bundle/patches-1.5.0-beta.3.mpp')
+          target.parent.mkdir(parents=True, exist_ok=True)
+          download(BUNDLE_URL, target, BUNDLE_SHA)
+          PY
       - name: Prepare all attribution candidates before the emulator
         run: python scripts/yandex_startup_smoke.py prepare
       - name: Enable KVM

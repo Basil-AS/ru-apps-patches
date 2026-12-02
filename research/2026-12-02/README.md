@@ -218,8 +218,10 @@ APK и ключи в этот каталог не помещаются. Для �
 
 ## Дополнительные проверки
 
+- [Опубликованная beta.3: пять файлов совпали с main CI, dev/beta feeds проверены](beta3-publication-verification.md).
+- [Финальный main CI релиза: 103 JVM / 63 Python и точное происхождение](beta3-release-ci-verification.json).
 - [Последний runtime-контроль Погоды: блокер уже после переподписи](weather-resigning-startup.md).
-- [Последний CI кода: 103 JVM, 63 Python, commit 74dd3a6b](beta3-startup-ci-verification.json).
+- [CI startup-диагностики: 103 JVM, 63 Python, commit 74dd3a6b](beta3-startup-ci-verification.json).
 - [Погода: потребители рекламных условий и стартовый барьер](weather-ad-gates-consumer-audit.md).
 - [Погода: сохранность AppMetrica callbacks](weather-appmetrica-callback-audit.md).
 - [Погода: сравнение 43 539 конфигураций ресурсов](weather-final-resource-comparison.json).

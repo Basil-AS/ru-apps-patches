@@ -31,13 +31,15 @@
 **Падение AliExpress на телефоне пользователя остаётся нерешённым**;
 [контрольные запуски](research/2026-12-02/android-ci-diagnosis.md) ограничены native-трансляцией эмулятора.
 
-Код commit `74dd3a6b` прошёл **103 JVM-теста и 63 Python-теста** в GitHub CI,
+Релиз выпущен из main CI commit `2b0da157`, прошедшего **103 JVM-теста и 63 Python-теста**,
 включая проверки исправленных метаданных реальным Java-парсером и ограничений startup-диагностики.
-[Протокол CI](research/2026-12-02/beta3-startup-ci-verification.json),
+Все пять опубликованных файлов побайтно совпали с этим CI; dev/beta feeds проверены после публикации.
+[Проверка релиза](research/2026-12-02/beta3-publication-verification.md),
+[протокол CI](research/2026-12-02/beta3-release-ci-verification.json),
 [исследования и границы результата](research/2026-12-02/README.md).
 
 [Пакет 1.5.0-beta.3](https://github.com/Basil-AS/ru-apps-patches/releases/tag/v1.5.0-beta.3)
-публикуется как prerelease с пятью файлами: `.mpp`, `patches-list.json`,
+опубликован как prerelease с пятью файлами: `.mpp`, `patches-list.json`,
 `patches-bundle.json`, `beta-status.md`, `SHA256SUMS`. APK, signing keys и необезличенные логи
 в публичный GitHub не загружаются. Октябрьские отчёты и прежние релизы сохраняются как архив.
 
