@@ -1,5 +1,12 @@
 group = "app.template"
 
+// Match the Morphe plugin's Kotlin/JVM target when compiling Java test sources.
+// Otherwise the JDK 21 runner supplies source=21 while the plugin sets target=11.
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
 patches {
     about {
         name = "RU Apps Patches"
