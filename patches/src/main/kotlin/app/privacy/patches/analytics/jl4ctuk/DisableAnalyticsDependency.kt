@@ -177,16 +177,16 @@ internal val LEGACY_ANALYTICS_MANIFEST_COMPATIBILITY = arrayOf(
 // applied to those exact APK versions. This does not claim installation/runtime
 // success, and does not expand the optional manifest-components patch.
 private val BETA_PRIVACY_TARGETS = mapOf(
-    "com.avito.android" to AppTarget(isExperimental = true, version = "238.5", versionCode = 3653),
-    "com.idamob.tinkoff.android" to AppTarget(isExperimental = true, version = "8.7.1", versionCode = 13463),
-    "com.punicapp.whoosh" to AppTarget(isExperimental = true, version = "4.3.0", versionCode = 428360),
-    "com.vk.vkvideo" to AppTarget(isExperimental = true, version = "2.0", versionCode = 57450),
-    "com.yandex.bank" to AppTarget(isExperimental = true, version = "0.248.2", versionCode = 12255),
-    "com.zvooq.openplay" to AppTarget(isExperimental = true, version = "4.121.0rs", versionCode = 512100181),
-    "ru.alfabank.mobile.android" to AppTarget(isExperimental = true, version = "12.63.37", versionCode = 2042633700),
-    "ru.aliexpress.buyer" to AppTarget(isExperimental = true, version = "8.93.5.3726643", versionCode = 855),
-    "ru.beeline.services" to AppTarget(isExperimental = true, version = "5.52.5", versionCode = 4419),
-    "com.wildberries.ru" to AppTarget(isExperimental = true, version = "7.9.1000-rustore", versionCode = 61101),
+    "com.avito.android" to AppTarget(isExperimental = true, version = "238.5", versionCode = 3653, minSdk = 28),
+    "com.idamob.tinkoff.android" to AppTarget(isExperimental = true, version = "8.7.1", versionCode = 13463, minSdk = 29),
+    "com.punicapp.whoosh" to AppTarget(isExperimental = true, version = "4.3.0", versionCode = 428360, minSdk = 26),
+    "com.vk.vkvideo" to AppTarget(isExperimental = true, version = "2.0", versionCode = 57450, minSdk = 28),
+    "com.yandex.bank" to AppTarget(isExperimental = true, version = "0.248.2", versionCode = 12255, minSdk = 26),
+    "com.zvooq.openplay" to AppTarget(isExperimental = true, version = "4.121.0rs", versionCode = 512100181, minSdk = 28),
+    "ru.alfabank.mobile.android" to AppTarget(isExperimental = true, version = "12.63.37", versionCode = 2042633700, minSdk = 28),
+    "ru.aliexpress.buyer" to AppTarget(isExperimental = true, version = "8.93.5.3726643", versionCode = 855, minSdk = 26),
+    "ru.beeline.services" to AppTarget(isExperimental = true, version = "5.52.5", versionCode = 4419, minSdk = 26),
+    "com.wildberries.ru" to AppTarget(isExperimental = true, version = "7.9.1000-rustore", versionCode = 61101, minSdk = 26),
 )
 
 internal val DISABLE_ANALYTICS_COMPATIBILITY = LEGACY_ANALYTICS_MANIFEST_COMPATIBILITY.map { legacy ->

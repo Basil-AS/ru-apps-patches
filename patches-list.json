@@ -4444,7 +4444,7 @@
                 "X86": 57450
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -4646,7 +4646,7 @@
                 "X86": 12255
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -4702,7 +4702,7 @@
                 "X86": 2042633700
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -4802,7 +4802,7 @@
                 "X86": 512100181
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -4902,7 +4902,7 @@
                 "X86": 61101
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -4936,7 +4936,7 @@
                 "X86": 3653
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -4970,7 +4970,7 @@
                 "X86": 855
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -5026,7 +5026,7 @@
                 "X86": 428360
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -5060,7 +5060,7 @@
                 "X86": 13463
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -5116,7 +5116,7 @@
                 "X86": 4419
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -5918,7 +5918,7 @@
                 "X86": 57450
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -6120,7 +6120,7 @@
                 "X86": 12255
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -6176,7 +6176,7 @@
                 "X86": 2042633700
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -6276,7 +6276,7 @@
                 "X86": 512100181
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -6376,7 +6376,7 @@
                 "X86": 61101
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -6410,7 +6410,7 @@
                 "X86": 3653
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -6444,7 +6444,7 @@
                 "X86": 855
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -6500,7 +6500,7 @@
                 "X86": 428360
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -6534,7 +6534,7 @@
                 "X86": 13463
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -6590,7 +6590,7 @@
                 "X86": 4419
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
               "description": null
             }
           ]
@@ -6645,7 +6645,7 @@
     {
       "id": "shared:mask-app-vpn-interface-checks",
       "name": "Mask app VPN interface checks",
-      "description": "Masks fingerprinted tunnel-name comparison results in T-Bank 8.7.1 and Beeline 5.52.5. Preserves interface enumeration, getters, exceptions and unrelated multiplexer branches. Fails on changed bytecode; experimental until device testing.",
+      "description": "Masks fingerprinted tunnel-name comparison results in T-Bank 8.7.1, Beeline 5.52.5 and Zvuk 4.121.0rs. Preserves interface enumeration, getters, exceptions and unrelated multiplexer branches. Fails on changed bytecode; experimental until device testing.",
       "default": false,
       "category": null,
       "dependencies": [],
@@ -6667,7 +6667,7 @@
                 "X86": 13463
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -6689,7 +6689,29 @@
                 "X86": 4419
               },
               "isExperimental": true,
-              "minSdk": null,
+              "minSdk": 26,
+              "description": null
+            }
+          ]
+        },
+        {
+          "packageName": "com.zvooq.openplay",
+          "name": "Zvuk",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "targets": [
+            {
+              "version": "4.121.0rs",
+              "versionCodes": {
+                "ARM64_V8A": 512100181,
+                "ARMEABI_V7A": 512100181,
+                "X86_64": 512100181,
+                "X86": 512100181
+              },
+              "isExperimental": true,
+              "minSdk": 28,
               "description": null
             }
           ]
