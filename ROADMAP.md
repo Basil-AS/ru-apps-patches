@@ -288,6 +288,9 @@ crash-фрагмент. Файлы: `scripts/android_smoke.py`,
 
 ### R4. Стабильные privacy/VPN-профили и опасные необязательные hooks
 
+**R4a / [#59](https://github.com/Basil-AS/ru-apps-patches/issues/59) — видимость установленных VPN-клиентов через PackageManager.** Помимо уже известного `queryIntentServices(VpnService)` проверить `getInstalledPackages` / `getInstalledApplications` / `getPackageInfo` / `getApplicationInfo`, intent-запросы, manifest `QUERY_ALL_PACKAGES` / `<queries>`, reflection/JNI, source→sink и фактическую отправку списка пакетов. Существующий `SpoofInstalledVpnAppsPatch.kt` экспериментален: соседняя строка не доказывает аргумент вызова. Сохранять SSO, платёжные, deeplink, push и другие легитимные проверки. Только opt-in для точного APK после отрицательных тестов и Android A/B; серверный IP/ASN не относится к этой защите.
+
+
 В текущий корпус не выбраны широкие proxy/DNS/MTU/installed-app патчи. Они требуют
 отдельного сужения, но не объявляются причиной уже наблюдавшихся падений beta.3.
 
