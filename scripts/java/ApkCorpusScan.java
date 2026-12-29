@@ -128,13 +128,11 @@ public final class ApkCorpusScan {
             (c.equals("Lru/dublgis/dgismobile/DeviceState;")&&n.equals("hasVpnNetworkInterface")) ||
             (c.equals("Lru/dublgis/dgismobile/DeviceState;")&&n.equals("isVpnInterfaceName")) ||
             (c.equals("Lcom/appsflyer/internal/AFh1dSDK;")&&n.equals("AFInAppEventType")&&m.getReturnType().equals("Z")) ||
-            (c.equals("Lnwl/a;")&&n.equals("x")&&m.getReturnType().equals("Z")) ||
             (c.equals("Lcom/appsflyer/internal/AFa1tSDK;")&&Set.of("start", "unregisterClient", "init", "stop", "isStopped", "AFKeystoreWrapper").contains(n)) ||
             c.equals("Lcom/appsflyer/internal/AFf1fSDK;") ||
             (c.equals("Lcom/appsflyer/internal/AFe1kSDK;")&&n.equals("registerClient")) ||
             (c.equals("Lcom/appsflyer/internal/AFg1mSDK;")&&n.equals("registerClient")) ||
             (c.equals("Lcom/appsflyer/internal/AFg1tSDK;")&&n.equals("d")&&m.getParameterTypes().size()==2&&m.getParameterTypes().get(0).toString().equals("Lcom/appsflyer/internal/AFh1pSDK;")) ||
-            c.equals("Lru/cbdc/u6;") || c.equals("Lpg3/d;") ||
             c.equals("Lru/ozon/fintech/analytic/base/providers/providers/NetworkInfoProvider;") ||
             c.equals("Lru/ozon/app/android/analytics/tracker/OzonTrackerSettings;") ||
             c.equals("Lru/ozon/app/android/checkoutcomposer/stickyNotification/presentation/mapper/StickyNotificationMapper;") ||

@@ -1,8 +1,8 @@
-import unittest
-from pathlib import Path
 import tempfile
+import unittest
 import warnings
 import zipfile
+from pathlib import Path
 
 import yandex_startup_smoke as smoke
 

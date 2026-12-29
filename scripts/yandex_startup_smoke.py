@@ -7,9 +7,9 @@ stops on an invalid original baseline and performs at most six observations.
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import zipfile
+from pathlib import Path
 
 import yandex_install_smoke as common
 from audit_apk_payloads import exclusion

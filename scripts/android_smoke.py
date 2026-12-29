@@ -4,13 +4,13 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import subprocess
 import time
 import urllib.request
 import zipfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'runtime-private'
@@ -71,7 +71,7 @@ def prepare():
     REPORT.mkdir(exist_ok=True)
     originals = WORK / 'originals'
     originals.mkdir(exist_ok=True)
-    inventory = json.loads((ROOT / 'docs/ru/beta-apk-inputs.json').read_text())
+    inventory = json.loads((ROOT / 'scripts/profiles/beta-apk-inputs.json').read_text())
     app = next(a for a in inventory['applications'] if a['package'] == PACKAGE)
     for part in app['parts']:
         download(part['source_url'], originals / part['file'], part['sha256'])
@@ -85,13 +85,15 @@ def prepare():
     assert len({tuple(s['certificates']) for s in signatures}) == 1, 'Split signers differ'
     password = WORK / 'password'
     if not password.exists():
-        password.write_text(secrets.token_hex(24)); password.chmod(0o600)
+        password.write_text(secrets.token_hex(24))
+        password.chmod(0o600)
     key = WORK / 'ephemeral.p12'
     if not key.exists():
         command(['keytool', '-genkeypair', '-keystore', key, '-storetype', 'PKCS12',
                  '-storepass:file', password, '-keypass:file', password, '-alias', 'ru-apps-beta',
                  '-keyalg', 'RSA', '-keysize', '3072', '-validity', '7', '-dname', 'CN=Ephemeral APK launch diagnosis'])
-    resigned = WORK / 'resigned-splits'; resigned.mkdir(exist_ok=True)
+    resigned = WORK / 'resigned-splits'
+    resigned.mkdir(exist_ok=True)
     for part in sorted(originals.glob('*.apk')):
         inspect('sign', part, resigned / part.name, key, password, log=WORK / (part.stem + '-signature.json'))
     inspect('merge', originals, WORK / 'merged-unsigned.apk', 'false', log=WORK / 'merge.log')
@@ -296,7 +298,8 @@ def run():
               'scope': 'Installation, first launch and repeat launch, each observed for at least 60 seconds in a clean emulator; no login, payment, VPN traffic or device-stability proof.'}
     for name, files in cases:
         print('LAUNCH', name, flush=True)
-        result = launch_case(name, files);report['cases'].append(result)
+        result = launch_case(name, files)
+        report['cases'].append(result)
         (REPORT / 'launches.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps({'case': name, 'classification': result['classification']}), flush=True)
     states = {c['name']: c['classification'] for c in report['cases']}

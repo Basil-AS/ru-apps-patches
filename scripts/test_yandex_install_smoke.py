@@ -1,6 +1,7 @@
 import json
 import unittest
 from unittest.mock import patch
+
 import yandex_install_smoke as smoke
 
 
@@ -64,7 +65,7 @@ class YandexInstallSmokeTest(unittest.TestCase):
             (0, 0, 'crash_observed'),
         ]:
             with self.subTest(clear_code=clear_code, read_code=read_code):
-                def fake_adb(*args, **kwargs):
+                def fake_adb(*args, clear_code=clear_code, read_code=read_code, **kwargs):
                     result = {'exit_code': 0, 'timeout': False, 'output': ''}
                     if args[:4] == ('shell', 'cmd', 'package', 'resolve-activity'):
                         result['output'] = smoke.WEATHER + '/.ui.common.activity.SplashActivity\n'

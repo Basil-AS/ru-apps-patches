@@ -1,8 +1,8 @@
 import json
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import android_smoke as smoke
@@ -181,7 +181,7 @@ class AndroidSmokeTest(unittest.TestCase):
             for state, expected_exit in [('crash', 0), ('measurement_incomplete', 1)]:
                 with self.subTest(state=state):
                     with patch.object(smoke, 'REPORT', report_path), patch.object(smoke, 'adb', side_effect=emulator), \
-                            patch.object(smoke, 'launch_case', side_effect=lambda name, files: {'name': name, 'classification': state}), \
+                            patch.object(smoke, 'launch_case', side_effect=lambda name, files, state=state: {'name': name, 'classification': state}), \
                             patch('builtins.print'):
                         self.assertEqual(smoke.run(), expected_exit)
                     report = json.loads((report_path / 'launches.json').read_text())
