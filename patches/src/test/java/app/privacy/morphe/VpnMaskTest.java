@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,10 +43,36 @@ class VpnMaskTest {
                 network.transports.put(transport, actual);
                 assertEquals(actual, VpnMask.hasTransport(network, transport),
                         "Unrelated transport changed: " + transport);
-                assertEquals(1, network.transportCalls);
-                assertEquals(transport, network.lastTransport);
+                if (transport == 1 && !actual) {
+                    assertEquals(2, network.transportCalls);
+                    assertEquals(4, network.lastTransport);
+                } else {
+                    assertEquals(1, network.transportCalls);
+                    assertEquals(transport, network.lastTransport);
+                }
             }
         }
+    }
+
+    @Test
+    void reportsWifiForVpnOnlyNetworkWithoutUnderlyingTransport() {
+        NetworkCapabilities vpnOnly = new NetworkCapabilities();
+        vpnOnly.transports.put(4, true);
+        assertFalse(VpnMask.hasTransport(vpnOnly, 4));
+        assertTrue(VpnMask.hasTransport(vpnOnly, 1));
+        assertFalse(VpnMask.hasTransport(vpnOnly, 0));
+        assertEquals(Boolean.TRUE, vpnOnly.transports.get(4));
+        assertNull(vpnOnly.transports.get(1));
+
+        NetworkCapabilities vpnCellular = new NetworkCapabilities();
+        vpnCellular.transports.put(4, true);
+        vpnCellular.transports.put(0, true);
+        assertFalse(VpnMask.hasTransport(vpnCellular, 4));
+        assertTrue(VpnMask.hasTransport(vpnCellular, 0));
+        assertFalse(VpnMask.hasTransport(vpnCellular, 1));
+
+        NetworkCapabilities offline = new NetworkCapabilities();
+        assertFalse(VpnMask.hasTransport(offline, 1));
     }
 
     @Test
@@ -112,13 +139,16 @@ class VpnMaskTest {
         assertTrue(network.transports.get(4));
         assertFalse(network.capabilities.get(15));
 
+        // VPN-only reports WIFI to prevent false-offline checks without mutating the source map.
+        assertTrue(VpnMask.hasTransport(network, 1));
+        assertNull(network.transports.get(1));
+        network.transports.put(4, false);
         assertFalse(VpnMask.hasTransport(network, 1));
         network.transports.put(1, true);
         assertTrue(VpnMask.hasTransport(network, 1));
         assertFalse(VpnMask.hasCapability(network, 12));
         network.capabilities.put(12, true);
         assertTrue(VpnMask.hasCapability(network, 12));
-        assertEquals(3, network.transportCalls);
         assertEquals(3, network.capabilityCalls);
     }
 

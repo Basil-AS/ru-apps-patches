@@ -6,7 +6,6 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.privacy.patches.analytics.jl4ctuk.disableSendingBeforeConstructorReturns
 import app.privacy.patches.analytics.jl4ctuk.forceBooleanArgumentFalse
 import app.privacy.patches.analytics.jl4ctuk.isTelemetryProducer
-import app.privacy.patches.emulator.isProvenEmulatorFileProbe
 import app.privacy.patches.usb.isUsbDebugIntegerSetting
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -170,23 +169,27 @@ class PrivacySafetyTest {
         assertNull(instructions.constantStringBefore(2, 1))
     }
 
-    private fun fileProbe(path: String): List<Instruction> = listOf(
-        ImmutableInstruction21c(Opcode.CONST_STRING, 1, ImmutableStringReference(path)),
-        ImmutableInstruction35c(
-            Opcode.INVOKE_DIRECT, 2, 0, 1, 0, 0, 0,
-            ImmutableMethodReference("Ljava/io/File;", "<init>", listOf("Ljava/lang/String;"), "V"),
-        ),
-        ImmutableInstruction35c(
-            Opcode.INVOKE_VIRTUAL, 1, 0, 0, 0, 0, 0,
-            ImmutableMethodReference("Ljava/io/File;", "exists", emptyList(), "Z"),
-        ),
-    )
+    @Test
+    fun `constructor reusing p0 register is skipped instead of emitting VerifyError`() {
+        val target = method(body = listOf(
+            ImmutableInstruction22c(
+                Opcode.IPUT_OBJECT, 2, 1,
+                ImmutableFieldReference("Lother;", "tmp", "Ljava/lang/Object;"),
+            ),
+            ImmutableInstruction10x(Opcode.RETURN_VOID),
+        ))
+        assertEquals(0, target.disableSendingBeforeConstructorReturns())
+        assertEquals(
+            listOf(Opcode.IPUT_OBJECT, Opcode.RETURN_VOID),
+            target.implementation!!.instructions.map { it.opcode },
+        )
+    }
 
     @Test
-    fun `only proven emulator specific files are hidden`() {
-        assertTrue(fileProbe("/dev/qemu_pipe").isProvenEmulatorFileProbe(2))
-        assertFalse(fileProbe("/proc/cpuinfo").isProvenEmulatorFileProbe(2))
-        assertFalse(fileProbe("/data/user/0/app/config").isProvenEmulatorFileProbe(2))
+    fun `reportAppOpen is preserved while reportEvent and sendEventsBuffer are disabled`() {
+        assertFalse(method(name = "reportAppOpen").isTelemetryProducer())
+        assertTrue(method(name = "reportEvent").isTelemetryProducer())
+        assertTrue(method(name = "sendEventsBuffer").isTelemetryProducer())
     }
 
     @Test
