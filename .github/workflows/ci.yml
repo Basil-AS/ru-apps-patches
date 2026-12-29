@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -20,40 +19,44 @@ jobs:
     name: Tests and patch bundle
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
+      - name: Install Python linter
+        run: python -m pip install --quiet ruff==0.17.8
+      - name: Lint Python scripts
+        run: ruff check scripts/ .github/scripts/
       - name: Python regression tests
         run: python -m unittest discover -s scripts -p 'test_*.py' -v
-      - name: Kotlin regression tests and bundle
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew --no-daemon -Pkotlin.incremental=false :patches:test :patches:buildAndroid :patches:generatePatchesList
-      - name: Generate per-patch compatibility documentation
-        run: python .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" patches-list.json README.md
-      - name: Validate beta artifact and prepare public metadata
+      - name: Syntax-check standalone Java fixture
+        run: javac -d /tmp/java-syntax-check scripts/fixtures/MorpheTimestampContract.java && rm -rf /tmp/java-syntax-check
+      - name: Kotlin tests, Android API 26 check and bundle
+        run: ./gradlew --no-daemon -Pkotlin.incremental=false :patches:test :patches:checkAndroidApi :patches:buildAndroid :patches:generatePatchesList
+      - name: Generate patch compatibility catalog
+        run: python .github/scripts/generate_patches_readme.py "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" patches-list.json docs/ru/patches-catalog.md
+      - name: Validate artifact and prepare public metadata, SBOM and checksums
         env:
           SOURCE_SHA: ${{ github.sha }}
         run: python scripts/prepare_beta_release.py --output public-beta
-      - name: Upload bundle for private APK testing before release
-        uses: actions/upload-artifact@v4
+      - name: Upload bundle for verification before release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: patch-bundle-${{ github.sha }}
           path: |
             public-beta/*
-            README.md
+            patches-list.json
+            docs/ru/patches-catalog.md
           if-no-files-found: error
           retention-days: 30
       - name: Upload JVM regression results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: jvm-test-results-${{ github.sha }}
           path: patches/build/test-results/test/*.xml
@@ -65,11 +68,8 @@ jobs:
           cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           ## Scope of CI evidence
 
-          This workflow runs Python/JVM regression tests and builds the patch bundle.
+          This workflow runs Ruff, Python/JVM tests, Android API 26 check (`checkAndroidApi`),
+          and builds the Morphe 2.x patch bundle with SBOM and SHA-256 checksums.
           It does not install target APKs, exercise app screens, or verify ads/privacy/VPN behaviour.
           A successful build is not runtime validation of an application.
-
-          Android launch diagnosis uses explicitly pinned historical bundles. A completed
-          diagnosis may identify a crash or a startup blocker; it does not certify a working profile.
-          The current stabilization tasks and acceptance criteria are in `ROADMAP.md` and `AGENTS.md`.
           EOF
