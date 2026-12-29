@@ -1,24 +1,21 @@
-// Originally ported from xob0t/morphe-patches (GPLv3), app/privacy/patches/analytics/DisableAppsFlyerPatch.kt
-// (manifest-only install-referrer disable). Extended with a bytecode patch after a capability-based
-// dexdump sweep of the already-shipped ru.ozon.app.android / ru.ozon.fintech.finance APKs found
-// AppsFlyer's obfuscated internal implementation (`com.appsflyer.internal.AFxxxSDK`, confirmed live:
-// Ozon's own first-party `AppsFlyerConversionStorageImpl` calls `AppsFlyerLib.start()`/`.init()`
-// directly in code, with no manifest dependency) still making live calls to `ConnectivityManager`
-// (network-transport fingerprinting) and the advertising-ID API. The manifest-only version of this
-// patch disables AppsFlyer's install-referrer `BroadcastReceiver`/`ContentProvider` entries only — a
-// vestigial signal in the modern (v6+) AppsFlyer SDK, which initializes and starts its full
-// attribution/tracking/device-fingerprinting pipeline via a direct code call that has nothing to do
-// with the manifest. That left the actual tracker running by default in every app using it.
 package app.privacy.patches.analytics
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.classDefForEach
+import app.morphe.patcher.patch.document
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.packageMetadata
+import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.privacy.patches.analytics.jl4ctuk.DISABLE_ANALYTICS_COMPATIBILITY
-import app.shared.*
+import app.shared.childrenNamed
+import app.shared.disableComponentsByPrefix
+import app.shared.removeChildren
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.util.ReferenceUtil
+import org.w3c.dom.Element
 import java.util.logging.Logger
 
 private const val APPS_FLYER_LIB_CLASS = "Lcom/appsflyer/AppsFlyerLib;"
@@ -28,67 +25,67 @@ private const val REQUEST_LISTENER_CLASS = "Lcom/appsflyer/attribution/AppsFlyer
 
 private val logger = Logger.getLogger("DisableAppsFlyer")
 
-private val disableAppsFlyerManifestPatch = resourcePatch {
-    execute {
-        document("AndroidManifest.xml").use { document ->
-            val manifest = document.documentElement
-            val application = manifest.childrenNamed("application").single()
+private fun disableAppsFlyerManifestEntries() {
+    document("AndroidManifest.xml").use { document ->
+        val manifest = document.documentElement
+        val application = manifest.childrenNamed("application").single() as Element
 
-            manifest.removeChildren(
-                manifest.childrenNamed("uses-permission")
-                    .filter { it.getAttribute("android:name") == "com.appsflyer.referrer.INSTALL_PROVIDER" },
-            )
+        manifest.removeChildren(
+            manifest.childrenNamed("uses-permission")
+                .filter { it.getAttribute("android:name") == "com.appsflyer.referrer.INSTALL_PROVIDER" },
+        )
 
-            val disabledComponents = application.disableComponentsByPrefix(
-                "com.appsflyer.",
-            )
-
-            println("Disable AppsFlyer: disabled $disabledComponents manifest components.")
-        }
+        val disabledComponents = application.disableComponentsByPrefix("com.appsflyer.")
+        logger.info("Disable AppsFlyer: disabled $disabledComponents manifest components.")
     }
 }
 
+private fun tryApplyAppsFlyer7StoppedState(): Boolean {
+    val firstSpec = mapsAppsFlyer7Profile.first()
+    val firstClass = classDefByOrNull(firstSpec.descriptor.substringBefore("->")) ?: return false
+    val firstMethod = firstClass.methods.singleOrNull {
+        ReferenceUtil.getMethodDescriptor(it) == firstSpec.descriptor
+    } ?: return false
+
+    val matchesAll = mapsAppsFlyer7Profile.all { spec ->
+        val classDef = classDefByOrNull(spec.descriptor.substringBefore("->")) ?: return@all false
+        val method = classDef.methods.singleOrNull {
+            ReferenceUtil.getMethodDescriptor(it) == spec.descriptor
+        } ?: return@all false
+        try {
+            method.verifyAppsFlyer7Fingerprint(spec)
+            true
+        } catch (_: PatchException) {
+            false
+        }
+    }
+    if (!matchesAll) return false
+
+    val edit = firstMethod.prepareStoppedStateReturn(firstSpec)
+    mutableClassDefBy(firstClass).methods.single {
+        ReferenceUtil.getMethodDescriptor(it) == firstSpec.descriptor
+    }.applyStoppedStateReturn(edit)
+    logger.info(
+        "AppsFlyer 7 (${packageMetadata.packageName}): forced stopped-state return; init/start/listener paths preserved",
+    )
+    return true
+}
+
 @Suppress("unused")
-val disableAppsFlyerPatch = bytecodePatch(
+val disableAppsFlyerPatch = patch(
     name = "Disable AppsFlyer",
-    description = "Disables legacy AppsFlyer SDK start() and install-referrer entry points. " +
-        "For the fingerprinted AppsFlyer 7 build in Yandex Maps 31.1.5, forces the SDK stopped state " +
-        "while preserving initialization, session state and the original request error callbacks. Experimental.",
+    description = "Disables AppsFlyer attribution while preserving init and error callbacks. " +
+        "Leaves AndroidManifest.xml untouched when AppsFlyer is not bundled.",
     default = false,
 ) {
     compatibleWith(*DISABLE_ANALYTICS_COMPATIBILITY)
 
-    dependsOn(disableAppsFlyerManifestPatch)
-
     execute {
-        if (packageMetadata.packageName == "ru.yandex.yandexmaps" &&
-            packageMetadata.versionName == "31.1.5" && packageMetadata.versionCode == "739740290") {
-            // Both v7 start overloads perform session/listener work. Do not stub
-            // them or init(). The SDK already implements a stopped request path
-            // which calls listener.onError(11, ...) before rejecting tracking.
-            val originals = mapsAppsFlyer7Profile.map { spec ->
-                val classDef = classDefByOrNull(spec.descriptor.substringBefore("->"))
-                    ?: throw PatchException("AppsFlyer 7 profile class is missing")
-                val method = classDef.methods.singleOrNull { ReferenceUtil.getMethodDescriptor(it) == spec.descriptor }
-                    ?: throw PatchException("AppsFlyer 7 profile method is missing or ambiguous")
-                method.verifyAppsFlyer7Fingerprint(spec)
-                classDef to method
-            }
-            val (stateClass, stateGetter) = originals.first()
-            val edit = stateGetter.prepareStoppedStateReturn(mapsAppsFlyer7Profile.first())
-            mutableClassDefBy(stateClass).methods.single {
-                ReferenceUtil.getMethodDescriptor(it) == mapsAppsFlyer7Profile.first().descriptor
-            }.applyStoppedStateReturn(edit)
-            logger.info("AppsFlyer 7: forced exact Maps stopped-state return; init/start/listener paths preserved")
+        if (tryApplyAppsFlyer7StoppedState()) {
+            disableAppsFlyerManifestEntries()
             return@execute
         }
-        // AppsFlyerLib itself is the SDK's public abstract facade (every method has
-        // `code: (none)`); the real implementation is a single obfuscated subclass
-        // whose short name is unstable across SDK versions/builds (confirmed
-        // `AFb1tSDK` in ru.ozon.app.android — matched here by inheritance instead).
-        // Confirmed by dexdump: both start(Context) and start(Context, String)
-        // delegate to start(Context, String, AppsFlyerRequestListener) — the single
-        // choke point every activation path funnels through.
+
         val startMethods = mutableListOf<MutableMethod>()
         var sdkFacadeFound = false
         classDefForEach { classDef ->
@@ -98,6 +95,7 @@ val disableAppsFlyerPatch = bytecodePatch(
             val candidates = classDef.methods.filter { method ->
                 method.name == "start" &&
                     method.returnType == "V" &&
+                    !AccessFlags.STATIC.isSet(method.accessFlags) &&
                     method.parameterTypes.size == 3 &&
                     method.parameterTypes[0].toString() == CONTEXT_CLASS &&
                     method.parameterTypes[1].toString() == STRING_CLASS &&
@@ -112,21 +110,37 @@ val disableAppsFlyerPatch = bytecodePatch(
             }
         }
 
+        if (!sdkFacadeFound && startMethods.isEmpty()) {
+            logger.info("AppsFlyer: SDK not present — leaving manifest and DEX untouched")
+            return@execute
+        }
+
         when (startMethods.size) {
             0 -> {
-                if (sdkFacadeFound) throw PatchException(
-                    "AppsFlyer facade is present but its expected start implementation is missing; unsupported SDK shape",
+                logger.warning(
+                    "AppsFlyer facade is present without a matching v6 start() or fingerprinted v7 profile; skipping bytecode hook",
                 )
-                logger.info("AppsFlyer: SDK not present — nothing to disable")
             }
             1 -> {
-                startMethods.single().addInstructions(0, "return-void")
-                logger.info("AppsFlyer: disabled SDK start() choke point")
+                // Preserve listener completion instead of hanging callers waiting on AppsFlyerRequestListener.
+                startMethods.single().addInstructions(
+                    0,
+                    """
+                        if-eqz p3, :skip_callback
+                        const/16 t0, 0x28
+                        const-string t1, "AppsFlyer stopped"
+                        invoke-interface { p3, t0, t1 }, $REQUEST_LISTENER_CLASS->onError(ILjava/lang/String;)V
+                        :skip_callback
+                        return-void
+                    """.trimIndent(),
+                )
+                logger.info("AppsFlyer: disabled SDK start() choke point with listener error callback")
             }
             else -> throw PatchException(
                 "Disable AppsFlyer: expected one start(Context, String, " +
                     "AppsFlyerRequestListener) implementation, found ${startMethods.size}",
             )
         }
+        disableAppsFlyerManifestEntries()
     }
 }

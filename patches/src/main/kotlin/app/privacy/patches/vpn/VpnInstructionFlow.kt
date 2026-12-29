@@ -1,10 +1,19 @@
 package app.privacy.patches.vpn
 
 import app.morphe.patcher.patch.PatchException
-import app.shared.*
+import app.shared.methodReferenceOrNull
+import app.shared.stringReferenceOrNull
+import app.shared.writesToRegister
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
-import com.android.tools.smali.dexlib2.iface.instruction.*
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import java.util.Locale
 
@@ -38,11 +47,13 @@ internal fun Instruction.staticInvoke(target: String): String = when (this) {
  * Conservative local reaching definitions, not a proximity/string heuristic.
  * Moves are followed; every register write (including wide overlap) kills an old
  * value. Branch joins, switch targets and exception handler entries are barriers.
- * Cross-block, interprocedural and computed values are explicitly Unknown.
+ * Non-mutating null-check branches (`if-eqz`/`if-nez`) on the tracked register may
+ * be crossed on the straight-line fall-through path without widening unknown merges.
  */
 internal class VpnInstructionFlow(method: Method, private val code: List<Instruction>) {
     private val addresses = IntArray(code.size + 1)
     private val incoming = mutableSetOf<Int>()
+
     init {
         code.indices.forEach { addresses[it + 1] = addresses[it] + code[it].codeUnits }
         code.forEachIndexed { at, instruction ->
@@ -66,7 +77,10 @@ internal class VpnInstructionFlow(method: Method, private val code: List<Instruc
         if (budget <= 0 || index !in code.indices || addresses[index] in incoming) return VpnValue.Unknown
         for (at in index - 1 downTo maxOf(0, index - budget)) {
             val instruction = code[at]
-            if (instruction is OffsetInstruction || instruction.opcode == Opcode.MOVE_EXCEPTION || !instruction.opcode.canContinue()) {
+            val isNullGuard = instruction.opcode in setOf(Opcode.IF_EQZ, Opcode.IF_NEZ) &&
+                instruction is OneRegisterInstruction &&
+                instruction.registerA == register
+            if (!isNullGuard && (instruction is OffsetInstruction || instruction.opcode == Opcode.MOVE_EXCEPTION || !instruction.opcode.canContinue())) {
                 return VpnValue.Unknown
             }
             if (instruction.writesToRegister(register)) {
@@ -124,9 +138,13 @@ internal fun isVpnNameComparison(ref: MethodReference, args: List<VpnValue>): Bo
     val signature = ref.parameterTypes.map { it.toString() }
     val symmetric = (ref.definingClass == "Ljava/lang/String;" && ref.name in setOf("equals", "equalsIgnoreCase") &&
         signature.size == 1 && signature[0] in setOf("Ljava/lang/String;", "Ljava/lang/Object;")) ||
-        (ref.definingClass == "Lkotlin/jvm/internal/Intrinsics;" && ref.name == "areEqual" && signature == listOf("Ljava/lang/Object;", "Ljava/lang/Object;"))
-    val prefixOrContains = ref.definingClass == "Ljava/lang/String;" && ref.name in setOf("startsWith", "contains") &&
-        signature.size == 1 && signature[0] in setOf("Ljava/lang/String;", "Ljava/lang/CharSequence;")
+        (ref.definingClass == "Lkotlin/jvm/internal/Intrinsics;" && ref.name == "areEqual" && signature == listOf("Ljava/lang/Object;", "Ljava/lang/Object;")) ||
+        (ref.definingClass == "Lkotlin/text/StringsKt;" && ref.name == "equals" &&
+            (signature == listOf("Ljava/lang/String;", "Ljava/lang/String;", "Z") || signature == listOf("Ljava/lang/String;", "Ljava/lang/String;")))
+    val prefixOrContains = (ref.definingClass == "Ljava/lang/String;" && ref.name in setOf("startsWith", "contains") &&
+        signature.size == 1 && signature[0] in setOf("Ljava/lang/String;", "Ljava/lang/CharSequence;")) ||
+        (ref.definingClass == "Lkotlin/text/StringsKt;" && ref.name in setOf("startsWith", "contains") &&
+            signature.size >= 2 && signature[0] == "Ljava/lang/CharSequence;" && signature[1] in setOf("Ljava/lang/String;", "Ljava/lang/CharSequence;"))
     if (!symmetric && !prefixOrContains) return false
     fun matches(source: VpnValue, token: VpnValue): Boolean {
         val text = (token as? VpnValue.Text)?.value?.lowercase(Locale.ROOT) ?: return false

@@ -1,20 +1,13 @@
-// Targets the scottyab/rootbeer native root-detection library
-// (`com.scottyab.rootbeer.RootBeerNative`), found bundled (JNI shim only, or the
-// full library) in Avito, T-Bank, Ozon and Ozon Bank during the outside-the-
-// 31-SDK-checklist package census. `checkForRoot([Ljava/lang/Object;)I` is a native
-// method, so it has no bytecode body to patch directly; every call site is nop'd
-// instead and its `move-result` forced to 0 (clean), matching the technique already
-// used by BypassAntiTamperPatch for T-Bank's native RASP executor calls.
-//
-// Scoped to four packages. This security-related patch is opt-in in beta;
-// successful bytecode editing does not verify a financial app's runtime behavior.
 package app.privacy.patches.security
 
 import app.morphe.patcher.extensions.InstructionExtensions.instructionsOrNull
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.Compatibility
-import app.morphe.patcher.patch.bytecodePatch
-import app.shared.*
+import app.morphe.patcher.patch.classDefForEach
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.patch
+import app.shared.intConstant
+import app.shared.methodReferenceOrNull
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -28,9 +21,9 @@ private fun MethodReference.isRootBeerCheckForRoot() = definingClass == ROOT_BEE
     returnType == "I"
 
 @Suppress("unused")
-val bypassRootBeerPatch = bytecodePatch(
+val bypassRootBeerPatch = patch(
     name = "Bypass RootBeer root detection",
-    description = "Stubs calls into the scottyab/rootbeer native root-checking library so it always reports a clean (non-rooted) result.",
+    description = "Stubs RootBeerNative.checkForRoot() calls to return 0. Java-level RootBeer checks are not modified.",
     default = false,
 ) {
     compatibleWith(
@@ -46,7 +39,8 @@ val bypassRootBeerPatch = bytecodePatch(
         classDefForEach { classDef ->
             val hasTarget = classDef.methods.any { method ->
                 method.instructionsOrNull?.any { instruction ->
-                    instruction.methodReferenceOrNull()?.isRootBeerCheckForRoot() == true
+                    instruction.opcode in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE) &&
+                        instruction.methodReferenceOrNull()?.isRootBeerCheckForRoot() == true
                 } == true
             }
             if (!hasTarget) return@classDefForEach
@@ -55,6 +49,9 @@ val bypassRootBeerPatch = bytecodePatch(
                 val instructions = method.instructionsOrNull?.toList() ?: return@forEach
 
                 instructions.forEachIndexed { index, instruction ->
+                    if (instruction.opcode !in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE)) {
+                        return@forEachIndexed
+                    }
                     val reference = instruction.methodReferenceOrNull()
                     if (reference?.isRootBeerCheckForRoot() != true) return@forEachIndexed
 

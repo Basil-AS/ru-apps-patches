@@ -5,13 +5,15 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.shared.intConstant
+import app.shared.writesToRegister
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
 /**
  * A final config field may only be assigned by its declaring class. Override it
- * on every successful constructor exit, before callers can activate the SDK.
- * The existing constructor, validation and other configuration values are kept.
+ * on every successful constructor exit where `this` is provably intact, before
+ * callers can activate the SDK. If R8 reused `p0` inside the constructor, refuse
+ * to emit an invalid `iput-object` that would trigger ART VerifyError.
  */
 internal fun MutableMethod.disableSendingBeforeConstructorReturns(): Int {
     val code = implementation ?: throw PatchException("$definingClass->$name has no body")
@@ -24,6 +26,11 @@ internal fun MutableMethod.disableSendingBeforeConstructorReturns(): Int {
     val parameterWords = parameterTypes.sumOf { if (it.toString() in setOf("J", "D")) 2 else 1 }
     val thisRegister = code.registerCount - parameterWords - 1
     if (thisRegister < 0) throw PatchException("Invalid constructor register count")
+    // R8 may reuse p0 for an unrelated local value before return-void.
+    // Emitting iput-object on a clobbered register causes ART VerifyError at runtime.
+    if (code.instructions.any { it.writesToRegister(thisRegister) }) {
+        return 0
+    }
     val scratch = (0 until minOf(code.registerCount, 16)).firstOrNull { it != thisRegister }
         ?: throw PatchException("Config constructor has no reusable register at return")
     // iput-object addresses only v0..v15. A high `this` register needs a low copy.

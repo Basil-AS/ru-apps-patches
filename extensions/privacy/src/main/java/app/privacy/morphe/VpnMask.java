@@ -5,9 +5,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Filters two explicit Android VPN status queries without changing network
- * configuration. Invoke the original method first to preserve null-receiver and
- * platform exception behavior. Every unrelated argument retains its actual result.
+ * Filters explicit Android VPN status queries without changing network
+ * configuration. Invokes the original method first to preserve null-receiver and
+ * platform exception behavior. When a VPN-only Network has no underlying transport
+ * reported (API 21-27 or lockdown/transition states), reports WIFI so generic
+ * online checks do not falsely classify the device as offline.
  */
 public final class VpnMask {
     private VpnMask() {
@@ -15,7 +17,17 @@ public final class VpnMask {
 
     public static boolean hasTransport(NetworkCapabilities capabilities, int transport) {
         boolean actual = capabilities.hasTransport(transport);
-        return transport == NetworkCapabilities.TRANSPORT_VPN ? false : actual;
+        if (transport == NetworkCapabilities.TRANSPORT_VPN) {
+            return false;
+        }
+        if (transport == NetworkCapabilities.TRANSPORT_WIFI
+                && !actual
+                && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+            return true;
+        }
+        return actual;
     }
 
     public static boolean hasCapability(NetworkCapabilities capabilities, int capability) {
