@@ -125,19 +125,64 @@ public final class MorpheTheme {
      * nothing and avoid a double gap). Correct under cutouts and gesture nav.
      */
     public static void applyStatusBarInset(final View bar) {
-        final int base = bar.getPaddingTop();
+        final int baseLeft = bar.getPaddingLeft();
+        final int baseTop = bar.getPaddingTop();
+        final int baseRight = bar.getPaddingRight();
+        final int baseBottom = bar.getPaddingBottom();
         bar.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
             public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
-                v.setPadding(v.getPaddingLeft(), base + statusBarInsetTop(insets),
-                        v.getPaddingRight(), v.getPaddingBottom());
+                v.setPadding(
+                        baseLeft + horizontalInsetLeft(insets),
+                        baseTop + statusBarInsetTop(insets),
+                        baseRight + horizontalInsetRight(insets),
+                        baseBottom);
                 return insets;
             }
         });
-        if (bar.isAttachedToWindow()) {
-            bar.requestApplyInsets();
+        requestInsetsOnAttach(bar);
+    }
+
+    /**
+     * Pads a bottom-anchored bar or scrollable container by navigation-bar and
+     * display-cutout insets so content never hides behind gesture/3-button bars.
+     */
+    public static void applyBottomBarInset(final View view) {
+        final int baseLeft = view.getPaddingLeft();
+        final int baseTop = view.getPaddingTop();
+        final int baseRight = view.getPaddingRight();
+        final int baseBottom = view.getPaddingBottom();
+        view.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
+                v.setPadding(
+                        baseLeft + horizontalInsetLeft(insets),
+                        baseTop,
+                        baseRight + horizontalInsetRight(insets),
+                        baseBottom + navigationBarInsetBottom(insets));
+                return insets;
+            }
+        });
+        requestInsetsOnAttach(view);
+    }
+
+    public static int navigationBarInsetBottom(android.view.WindowInsets insets) {
+        if (insets == null) {
+            return 0;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            return insets.getInsets(
+                    android.view.WindowInsets.Type.navigationBars()
+                            | android.view.WindowInsets.Type.displayCutout()).bottom;
+        }
+        return legacyInsetBottom(insets);
+    }
+
+    private static void requestInsetsOnAttach(final View view) {
+        if (view.isAttachedToWindow()) {
+            view.requestApplyInsets();
         } else {
-            bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override
                 public void onViewAttachedToWindow(View v) {
                     v.requestApplyInsets();
@@ -152,14 +197,49 @@ public final class MorpheTheme {
 
     private static int statusBarInsetTop(android.view.WindowInsets insets) {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            return insets.getInsets(android.view.WindowInsets.Type.statusBars()).top;
+            return insets.getInsets(
+                    android.view.WindowInsets.Type.statusBars()
+                            | android.view.WindowInsets.Type.displayCutout()).top;
         }
         return legacyStatusBarInsetTop(insets);
+    }
+
+    private static int horizontalInsetLeft(android.view.WindowInsets insets) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            return insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars()
+                            | android.view.WindowInsets.Type.displayCutout()).left;
+        }
+        return legacyInsetLeft(insets);
+    }
+
+    private static int horizontalInsetRight(android.view.WindowInsets insets) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            return insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars()
+                            | android.view.WindowInsets.Type.displayCutout()).right;
+        }
+        return legacyInsetRight(insets);
     }
 
     @SuppressWarnings("deprecation")
     private static int legacyStatusBarInsetTop(android.view.WindowInsets insets) {
         return insets.getSystemWindowInsetTop();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int legacyInsetBottom(android.view.WindowInsets insets) {
+        return insets.getSystemWindowInsetBottom();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int legacyInsetLeft(android.view.WindowInsets insets) {
+        return insets.getSystemWindowInsetLeft();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int legacyInsetRight(android.view.WindowInsets insets) {
+        return insets.getSystemWindowInsetRight();
     }
 
     public View makeDivider() {

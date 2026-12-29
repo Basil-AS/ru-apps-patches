@@ -30,14 +30,19 @@ import org.json.JSONObject;
  */
 public final class MorpheSettingsActivity extends Activity {
 
+    private static final String STATE_RESTART_PENDING = "morphe_restart_pending";
+
     private MorpheTheme theme;
     private View restartBar;
+    private boolean restartPending;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTitle(MorpheSettings.SETTINGS_ENTRY_TITLE);
         theme = new MorpheTheme(this);
+        restartPending = savedInstanceState != null
+                && savedInstanceState.getBoolean(STATE_RESTART_PENDING, false);
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
@@ -52,8 +57,10 @@ public final class MorpheSettingsActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(theme.colorBackground);
         scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        MorpheTheme.applyBottomBarInset(scroll);
         outer.addView(scroll);
 
         LinearLayout list = new LinearLayout(this);
@@ -64,9 +71,19 @@ public final class MorpheSettingsActivity extends Activity {
         renderEntries(list);
 
         restartBar = buildRestartBar();
+        if (restartPending) {
+            restartBar.setVisibility(View.VISIBLE);
+        }
+        MorpheTheme.applyBottomBarInset(restartBar);
         outer.addView(restartBar);
 
         setContentView(outer);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_RESTART_PENDING, restartPending);
     }
 
     /** A bottom bar offering to restart the app, shown when a restart-required
@@ -104,6 +121,7 @@ public final class MorpheSettingsActivity extends Activity {
     }
 
     private void showRestartBar() {
+        restartPending = true;
         if (restartBar != null) {
             restartBar.setVisibility(View.VISIBLE);
         }

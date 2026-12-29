@@ -38,8 +38,15 @@ public final class BlacklistActivity extends Activity {
 
     private static final int REQ_EXPORT = 1001;
     private static final int REQ_IMPORT = 1002;
+    private static final int MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+    private static final String STATE_SELECTED_TAB = "blacklist_selected_tab";
+    private static final String STATE_PENDING_EXPORT = "blacklist_pending_export";
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final String JOB_EMPLOYER_PREFIX = "job_employer:";
+    private static final java.util.concurrent.ExecutorService IO_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final android.os.Handler MAIN_HANDLER =
+            new android.os.Handler(android.os.Looper.getMainLooper());
 
     private int colorBackground;
     private int colorSurface;
@@ -60,6 +67,10 @@ public final class BlacklistActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTitle("Чёрный список");
+        if (savedInstanceState != null) {
+            selectedTab = savedInstanceState.getInt(STATE_SELECTED_TAB, 0);
+            pendingExport = savedInstanceState.getString(STATE_PENDING_EXPORT);
+        }
 
         density = getResources().getDisplayMetrics().density;
         // Avito design-system colours (DayNight: resolve to light/dark automatically).
@@ -87,8 +98,10 @@ public final class BlacklistActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(colorBackground);
         scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        MorpheTheme.applyBottomBarInset(scroll);
         outer.addView(scroll);
 
         LinearLayout root = new LinearLayout(this);
@@ -102,8 +115,19 @@ public final class BlacklistActivity extends Activity {
         root.addView(listContainer);
 
         setContentView(outer);
-        handleIntentExtras(getIntent());
+        if (savedInstanceState == null) {
+            handleIntentExtras(getIntent());
+        }
         refresh();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_SELECTED_TAB, selectedTab);
+        if (pendingExport != null) {
+            outState.putString(STATE_PENDING_EXPORT, pendingExport);
+        }
     }
 
     /** A simple Avito-style top bar: back arrow + title. */
@@ -532,39 +556,68 @@ public final class BlacklistActivity extends Activity {
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             return;
         }
-        Uri uri = data.getData();
+        final Uri uri = data.getData();
         if (requestCode == REQ_EXPORT) {
-            writeFile(uri, pendingExport);
+            final String payload = pendingExport != null ? pendingExport : "{}";
+            IO_EXECUTOR.execute(new Runnable() {
+                @Override
+                public void run() {
+                    final boolean ok = writeFile(uri, payload);
+                    MAIN_HANDLER.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (isAlive()) {
+                                toast(ok ? "Экспортировано" : "Ошибка экспорта");
+                            }
+                        }
+                    });
+                }
+            });
         } else if (requestCode == REQ_IMPORT) {
-            String content = readFile(uri);
-            if (content == null) {
-                toast("Не удалось прочитать файл");
-                return;
-            }
-            int added = Blacklist.importText(content, false);
-            if (added < 0) {
-                toast("Ошибка импорта: неизвестный формат");
-            } else {
-                refresh();
-                toast("Импортировано: " + added);
-            }
+            IO_EXECUTOR.execute(new Runnable() {
+                @Override
+                public void run() {
+                    final String content = readFile(uri);
+                    MAIN_HANDLER.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (!isAlive()) {
+                                return;
+                            }
+                            if (content == null) {
+                                toast("Не удалось прочитать файл");
+                                return;
+                            }
+                            int added = Blacklist.importText(content, false);
+                            if (added < 0) {
+                                toast("Ошибка импорта: неизвестный формат");
+                            } else {
+                                refresh();
+                                toast("Импортировано: " + added);
+                            }
+                        }
+                    });
+                }
+            });
         }
     }
 
-    private void writeFile(Uri uri, String content) {
-        if (content == null) {
-            content = "{}";
-        }
+    private boolean isAlive() {
+        return !isFinishing() && !isDestroyed();
+    }
+
+    private boolean writeFile(Uri uri, String content) {
         OutputStream out = null;
         try {
             out = getContentResolver().openOutputStream(uri);
-            if (out != null) {
-                out.write(content.getBytes(UTF8));
-                out.flush();
-                toast("Экспортировано");
+            if (out == null) {
+                return false;
             }
+            out.write(content.getBytes(UTF8));
+            out.flush();
+            return true;
         } catch (Throwable t) {
-            toast("Ошибка экспорта");
+            return false;
         } finally {
             closeQuietly(out);
         }
@@ -580,8 +633,13 @@ public final class BlacklistActivity extends Activity {
             BufferedReader reader = new BufferedReader(new InputStreamReader(in, UTF8));
             StringBuilder sb = new StringBuilder();
             char[] buffer = new char[4096];
+            int total = 0;
             int read;
             while ((read = reader.read(buffer)) != -1) {
+                total += read;
+                if (total > MAX_IMPORT_BYTES) {
+                    return null;
+                }
                 sb.append(buffer, 0, read);
             }
             return sb.toString();
@@ -757,10 +815,6 @@ public final class BlacklistActivity extends Activity {
             }
             return;
         }
-        if (isJobEmployerKey(userKey)) {
-            toast("Профиль работодателя из вакансии недоступен");
-            return;
-        }
         try {
             Object args = buildExtendedProfileArguments(userKey);
             if (args instanceof android.os.Parcelable) {
@@ -808,15 +862,6 @@ public final class BlacklistActivity extends Activity {
         } catch (Throwable t) {
             return null;
         }
-        // Avito 228.0 obfuscates ExtendedProfileArguments to C29931c and keeps
-        // the real constructor order from the Parcelable creator:
-        // (SearchParams, userKey, contextId, floatingBuyBlock, withProfileTabs).
-        try {
-            java.lang.reflect.Constructor<?> ctor = argsClass.getConstructor(
-                    searchParams, String.class, String.class, String.class, boolean.class);
-            return ctor.newInstance(null, userKey, null, null, true);
-        } catch (Throwable ignored) {
-        }
         // Primary constructor: userKey is the first parameter.
         try {
             java.lang.reflect.Constructor<?> ctor = argsClass.getConstructor(
@@ -835,10 +880,6 @@ public final class BlacklistActivity extends Activity {
     }
 
     private Class<?> extendedProfileArgumentsClass() throws ClassNotFoundException {
-        try {
-            return Class.forName("com.avito.android.extended_profile.C29931c");
-        } catch (ClassNotFoundException ignored) {
-        }
         return Class.forName("com.avito.android.extended_profile.ExtendedProfileArguments");
     }
 
