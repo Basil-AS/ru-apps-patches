@@ -1,48 +1,51 @@
-# Сборка и проверки
+# Сборка, проверки и релизы
 
-Текущий совместимый профиль: JDK 21, Gradle wrapper 9.8.0, Morphe Gradle plugin 1.3.4,
-Morphe Patcher 1.15.1. Обновление major-версии Patcher требует отдельной проверки и не является условием этой beta.
-Android SDK нужен для extension module. Доступ к Morphe GitHub Packages требует `read:packages`:
-`GITHUB_ACTOR`/`GITHUB_TOKEN` или `gpr.user`/`gpr.key` в приватной Gradle-конфигурации.
+Актуальный стек: **JDK 21**, **Gradle 9.9.4**, **Morphe Gradle plugin `2.3.1`**, **Morphe Patcher `2.9.2`**, **AnimalSniffer `2.0.1` (`gummy-bears-api-26`)**.
+
+Токены GitHub Packages больше **не нужны**: плагин и зависимости загружаются из Gradle Plugin Portal, Google Maven и Maven Central.
+
+## Локальные проверки и сборка
 
 ```bash
+# Python-линтер и unit-тесты
+ruff check scripts/ .github/scripts/
 python -m unittest discover -s scripts -p 'test_*.py' -v
-./gradlew --no-daemon -Pkotlin.incremental=false :patches:test :patches:buildAndroid :patches:generatePatchesList
-python .github/scripts/generate_patches_readme.py Basil-AS/ru-apps-patches beta patches-list.json README.md
+
+# JVM-тесты, проверка Android API 26, сборка бандла и генерация каталога
+./gradlew --no-daemon -Pkotlin.incremental=false \
+  :patches:test :patches:checkAndroidApi :patches:buildAndroid :patches:generatePatchesList
+
+# Обновление каталога патчей из patches-list.json
+python .github/scripts/generate_patches_readme.py \
+  Basil-AS/ru-apps-patches main patches-list.json docs/ru/patches-catalog.md
 ```
 
-Результат: `patches/build/libs/patches-1.5.0-beta.3.mpp`. CI сохраняет bundle, публичные metadata и JVM test reports
-для проверки до релиза. Эти артефакты не включают исходные/патченые APK.
+Результаты сборки:
+- `patches/build/libs/patches-<version>.mpp` — бандл с патчами и расширениями (`extensions/extension.mpe`, `extensions/privacy.mpe`).
+- `patches-list.json` — машиночитаемый список патчей, ID, опций и ограничений совместимости.
+- `patches/build/reports/animalsniffer/patches.text` — отчёт проверки совместимости с Android API 26 после D8 desugaring.
 
-`patches-list.json` и каталог README генерируются из текущего собранного bundle. Патчи имеют уникальные IDs;
-одноимённые реализации не объединяются, совместимость выводится отдельно для каждого патча.
+> Если локальная сборка недоступна из-за ограничений сети или Maven Central, используйте штатный GitHub Actions workflow [`ci.yml`](../../.github/workflows/ci.yml) на ветке `fix/**` или в Pull Request.
 
 ## Проверка исходных APK
 
 ```bash
-python scripts/verify_rustore_downloads.py --matrix research/ru_apps_expansion.tsv --downloads /path/to/private-apks --strict --aapt2 /path/to/aapt2 --apksigner /path/to/apksigner
+python scripts/verify_rustore_downloads.py \
+  --matrix scripts/profiles/ru_apps_expansion.tsv \
+  --downloads /path/to/private-apks \
+  --strict \
+  --aapt2 /path/to/aapt2 \
+  --apksigner /path/to/apksigner
 ```
 
-Валидатор проверяет ZIP/CRC, SHA-256, реальный AndroidManifest, package/versionCode/split/ABI, а при заданном apksigner —
-подписи частей (`--strict` требует apksigner). `info.json` используется для сверки с источником и не заменяет APK manifest. Отсутствие aapt2 — ошибка
-проверки. Историческая TSV-матрица октября не является списком текущих доступных версий.
+Валидатор проверяет ZIP/CRC, SHA-256, `AndroidManifest.xml`, `package`/`versionCode`/`split`/ABI и подписи (`apksigner` обязателен с `--strict`).
 
-## Выпуск beta
+## Публикация релизов
 
-После review и CI исходники попадают в main. Его успешный push CI сохраняет `patch-bundle-${SHA}`.
-Этот артефакт скачивается для проверки APK; сохраняются run ID, artifact ID и SHA-256 `.mpp`.
-Ветка dev синхронизируется с исходниками до обновления feed. Только после проверки готового набора
-ветка beta переводится на тот же source commit. Release workflow выбирает единственный успешный
-main CI для точного SHA и скачивает его immutable artifact ID — повторной сборки нет.
-Отсутствие или неоднозначность подходящего артефакта останавливает публикацию.
-Публикуется только версия `X.Y.Z-beta.N` с `prerelease=true` и `make_latest=false`.
-Опубликованный номер не переиспользуется для других байтов. Metadata dev/beta обновляются после публикации;
-main feed сохраняет архивную запись с предупреждением. Автоматического stable-релиза нет.
+1. Merge в `main` запускает [`ci.yml`](../../.github/workflows/ci.yml), который проверяет Ruff, Python, JVM-тесты, `checkAndroidApi`, собирает `.mpp`, генерирует `docs/ru/patches-catalog.md`, `sbom.cdx.json` и `SHA256SUMS.txt` и сохраняет артефакт `patch-bundle-<SHA>`.
+2. Для **beta** (`X.Y.Z-beta.N`): переведите ветку `beta` на проверенный `main` commit. Workflow [`release.yml`](../../.github/workflows/release.yml) выбирает последний успешный `main` CI run по `head_sha`, проверяет целостность и allowlist файлов (без APK), публикует GitHub Pre-release и обновляет `patches-bundle.json` в ветке `dev`.
+3. Для **stable** (`X.Y.Z`): запустите [`release.yml`](../../.github/workflows/release.yml) вручную (`workflow_dispatch`, `channel=stable`) на ветке `main`. Обновляется `patches-bundle.json` в ветке `main` и выставляется `--latest`.
 
-Поле `created_at` берётся из UTC-времени source commit, но сериализуется без суффикса
-`Z`/offset: Morphe читает его через `LocalDateTime.parse`. Контракт проверяется тем же
-Java-парсером в regression suite; некорректный формат может скрыть beta и вернуть main feed.
+Формат поля `created_at` в `patches-bundle.json` сериализуется без суффикса `Z`/offset (UTC, `ISO_LOCAL_DATE_TIME`), так как Morphe разбирает его через `LocalDateTime.parse`. Контракт проверяется в `scripts/test_beta_release.py` настоящим Java-парсером.
 
-Номер beta меняется явно в `gradle.properties`. Прежний semantic-release pipeline отключён; `.releaserc` оставлен
-в dry-run режиме, чтобы случайный старый вызов не создал stable release. Результаты APK/runtime проверок обновляются
-в [одной текущей сводке](beta-status.md).
+Номер версии задаётся явно в `gradle.properties`. Повторное использование тега для других байтов запрещено.
