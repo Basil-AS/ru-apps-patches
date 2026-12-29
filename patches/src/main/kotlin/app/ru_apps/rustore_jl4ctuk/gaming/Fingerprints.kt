@@ -3,6 +3,7 @@ package app.ru_apps.rustore_jl4ctuk.gaming
 
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
+import app.shared.containsAllStrings
 
 /**
  * Matches the direct Game Profile navigation action from the Mine screen.
@@ -15,10 +16,10 @@ import com.android.tools.smali.dexlib2.AccessFlags
 object MineV2OpenGameCenterFingerprint : Fingerprint(
     returnType = "V",
     parameters = emptyList(),
-    strings = listOf("gameProfile.click"),
     custom = { method, classDef ->
-        classDef.sourceFile == "MineViewModel.kt" &&
-            method.implementation != null
+        method.containsAllStrings("gameProfile.click") &&
+            (classDef.sourceFile == "MineViewModel.kt" &&
+            method.implementation != null)
     },
 )
 
@@ -27,13 +28,13 @@ object GameCenterWidgetViewModelConstructorFingerprint : Fingerprint(
     name = "<init>",
     returnType = "V",
     parameters = listOf("L", "L", "L", "L"),
-    strings = listOf("gameCenterStatsDelegate"),
     custom = { method, classDef ->
-        classDef.sourceFile == "GameCenterButtonWidgetViewModelImpl.kt" &&
+        method.containsAllStrings("gameCenterStatsDelegate") &&
+            (classDef.sourceFile == "GameCenterButtonWidgetViewModelImpl.kt" &&
             AccessFlags.FINAL.isSet(classDef.accessFlags) &&
             classDef.superclass != "Ljava/lang/Object;" &&
             classDef.interfaces.size == 1 &&
-            method.implementation != null
+            method.implementation != null)
     },
 )
 

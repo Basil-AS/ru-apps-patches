@@ -331,6 +331,7 @@ val removeAdsPatch = bytecodePatch(
                 "Remove ads: commercial banner loader matched but its Rx error factory " +
                     "was not found — update CommercialBannerLoaderErrorFingerprint for this version.",
             )
+        commercialBannerLoaderMethod.requireLocalRegisters(2, "Avito commercial banner loader")
         commercialBannerLoaderMethod.addInstructions(
             0,
             """
@@ -343,11 +344,6 @@ val removeAdsPatch = bytecodePatch(
             """,
         )
 
-        // Beduin v2 feeds (the newer search results screen) keep ad banner slots
-        // that render a "Реклама скрыта" stub once ads are gone, and embed promo
-        // banners (legacy SERP banners like actionPromoBanner, server-driven
-        // beduinV2ContentWidget cards); drop them from every Beduin lazy list
-        // before display.
         BeduinLazyAdapterSubmitListFingerprint.method.addInstructions(
             0,
             """
@@ -356,8 +352,6 @@ val removeAdsPatch = bytecodePatch(
             """,
         )
 
-        // Legacy SERP: drop promo banner elements (action promo, info, discount,
-        // USP, brandspace, hero banners) before they are converted to adapter rows.
         SerpElementsConverterFingerprint.method.addInstructions(
             0,
             """
@@ -366,16 +360,18 @@ val removeAdsPatch = bytecodePatch(
             """,
         )
 
-        // My listings uses the personal-banner feature rather than either SERP
-        // converter. Filter both its stateless Beduin and direct Beduin items
-        // before visibility tracking, adapter submission and post-submit work.
-        UserAdvertsItemsCollectorFingerprint.method.addInstructions(
+        val userAdvertsMethod = UserAdvertsItemsCollectorFingerprint.method
+        userAdvertsMethod.addInstructions(
             0,
             """
+                instance-of t0, p1, Ljava/util/List;
+                if-eqz t0, :skip_user_adverts_filter
                 check-cast p1, Ljava/util/List;
                 invoke-static/range {p1 .. p1}, Lapp/avito/morphe/AdCleanup;->withoutUserAdvertsBanners(Ljava/util/List;)Ljava/util/List;
                 move-result-object p1
-            """,
+                :skip_user_adverts_filter
+                nop
+            """.trimIndent(),
         )
 
         println(

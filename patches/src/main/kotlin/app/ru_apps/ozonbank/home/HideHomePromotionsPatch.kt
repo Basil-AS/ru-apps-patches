@@ -253,17 +253,20 @@ val hideOzonBankPromotionsPatch = bytecodePatch(
         ShowCbottomBridgeHandleSyncFingerprint.method.addInstructions(
             0,
             """
-                sget-object v0, Ljava/util/Locale;->ROOT:Ljava/util/Locale;
-                invoke-virtual {p2, v0}, Ljava/lang/String;->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;
-                move-result-object v0
-                const-string/jumbo v1, "деньги в рассрочку"
-                invoke-virtual {v0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-                move-result v0
-                if-eqz v0, :morphe_allow_ozon_bank_cbottom
-                new-instance v0, Lru/ozon/fintech/features/finwebview/domain/nativebridge/NativeResult${'$'}Success;
-                const-string/jumbo v1, "{\"success\":true}"
-                invoke-direct {v0, v1}, Lru/ozon/fintech/features/finwebview/domain/nativebridge/NativeResult${'$'}Success;-><init>(Ljava/lang/String;)V
-                return-object v0
+                if-eqz p2, :morphe_allow_ozon_bank_cbottom
+                sget-object t0, Ljava/util/Locale;->ROOT:Ljava/util/Locale;
+                invoke-virtual/range { p2 .. p2 }, Ljava/lang/String;->toString()Ljava/lang/String;
+                move-result-object t1
+                invoke-virtual { t1, t0 }, Ljava/lang/String;->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;
+                move-result-object t0
+                const-string/jumbo t1, "деньги в рассрочку"
+                invoke-virtual { t0, t1 }, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+                move-result t0
+                if-eqz t0, :morphe_allow_ozon_bank_cbottom
+                new-instance t0, Lru/ozon/fintech/features/finwebview/domain/nativebridge/NativeResult${'$'}Success;
+                const-string/jumbo t1, "{\"success\":true}"
+                invoke-direct { t0, t1 }, Lru/ozon/fintech/features/finwebview/domain/nativebridge/NativeResult${'$'}Success;-><init>(Ljava/lang/String;)V
+                return-object t0
                 :morphe_allow_ozon_bank_cbottom
                 nop
             """.trimIndent(),
@@ -272,9 +275,12 @@ val hideOzonBankPromotionsPatch = bytecodePatch(
         FintechWebViewPageFinishedFingerprint.method.addInstructions(
             0,
             """
-                const-string/jumbo v0, "$hidePromotionsScript"
-                const/4 v1, 0x0
-                invoke-virtual {p1, v0, v1}, Landroid/webkit/WebView;->evaluateJavascript(Ljava/lang/String;Landroid/webkit/ValueCallback;)V
+                if-eqz p1, :morphe_skip_ozon_bank_js
+                const-string/jumbo t0, "$hidePromotionsScript"
+                const/4 t1, 0x0
+                invoke-virtual { p1, t0, t1 }, Landroid/webkit/WebView;->evaluateJavascript(Ljava/lang/String;Landroid/webkit/ValueCallback;)V
+                :morphe_skip_ozon_bank_js
+                nop
             """.trimIndent(),
         )
     }

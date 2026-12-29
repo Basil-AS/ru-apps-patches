@@ -2,6 +2,7 @@
 package app.ru_apps.rustore_jl4ctuk.push
 
 import app.morphe.patcher.Fingerprint
+import app.shared.containsAllStrings
 
 /**
  * Blocks both automatic and explicit initialization of RuStore Push. A live
@@ -104,9 +105,9 @@ object VkPushProviderInitializedFingerprint : Fingerprint(
     name = "invokeSuspend",
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Ljava/lang/Object;"),
-    strings = listOf("VkpnsPushProvider"),
     custom = { method, classDef ->
-        classDef.sourceFile == "VkPnsInitializer.kt" && method.implementation != null
+        method.containsAllStrings("VkpnsPushProvider") &&
+            (classDef.sourceFile == "VkPnsInitializer.kt" && method.implementation != null)
     },
 )
 
@@ -119,9 +120,9 @@ object VkPushAuthInitializedFingerprint : Fingerprint(
     name = "invokeSuspend",
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Ljava/lang/Object;"),
-    strings = listOf("VkpnsAuth"),
     custom = { method, classDef ->
-        classDef.sourceFile == "VkPnsInitializer.kt" && method.implementation != null
+        method.containsAllStrings("VkpnsAuth") &&
+            (classDef.sourceFile == "VkPnsInitializer.kt" && method.implementation != null)
     },
 )
 

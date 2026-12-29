@@ -68,7 +68,7 @@ private val registerBlacklistActivityPatch = resourcePatch {
 
             val activity = document.createElement("activity")
             activity.setAttribute("android:name", BLACKLIST_ACTIVITY)
-            activity.setAttribute("android:exported", "true")
+            activity.setAttribute("android:exported", "false")
             activity.setAttribute("android:label", "Чёрный список")
             activity.setAttribute("android:theme", "@style/Theme.Avito")
             application.appendChild(activity)
@@ -194,7 +194,13 @@ val blockListingsPatch = bytecodePatch(
                     ?.toList().orEmpty()
                     .mapIndexedNotNull { index, instruction ->
                         val reference = instruction.methodReferenceOrNull() ?: return@mapIndexedNotNull null
-                        val isItemBinderBind = reference.definingClass == KONVEYOR_ITEM_BINDER &&
+                        val isItemBinderBind = instruction.opcode in setOf(
+                            Opcode.INVOKE_INTERFACE,
+                            Opcode.INVOKE_INTERFACE_RANGE,
+                            Opcode.INVOKE_VIRTUAL,
+                            Opcode.INVOKE_VIRTUAL_RANGE,
+                        ) &&
+                            reference.definingClass == KONVEYOR_ITEM_BINDER &&
                             reference.returnType == "V" &&
                             reference.parameterTypes.size == 3 &&
                             reference.parameterTypes[2].toString() == "I"

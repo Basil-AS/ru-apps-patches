@@ -4,6 +4,7 @@ package app.ru_apps.rustore_jl4ctuk.loyalty
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import app.shared.containsAllStrings
 
 internal const val LOYALTY_FLAG_KEY = "featureLoyaltyEnabled"
 private const val LOYALTY_CASHBACK_BANNER_DTO =
@@ -31,10 +32,10 @@ private val LOYALTY_CASHBACK_BANNER_GETTERS =
 object LoyaltyFeatureRegistryFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     parameters = listOf("L"),
-    strings = listOf(LOYALTY_FLAG_KEY),
     custom = { method, classDef ->
-        classDef.sourceFile == "LoyaltyRemoteConfig.kt" &&
-            method.implementation != null
+        method.containsAllStrings(LOYALTY_FLAG_KEY) &&
+            (classDef.sourceFile == "LoyaltyRemoteConfig.kt" &&
+            method.implementation != null)
     },
 )
 
@@ -45,9 +46,9 @@ object LoyaltyFeatureRegistryFingerprint : Fingerprint(
 object SdkPayLoyaltyConfigFingerprint : Fingerprint(
     returnType = "L",
     parameters = emptyList(),
-    strings = listOf(LOYALTY_FLAG_KEY),
     custom = { method, _ ->
-        val calls = method.implementation?.instructions
+        method.containsAllStrings(LOYALTY_FLAG_KEY) &&
+            (val calls = method.implementation?.instructions
             ?.mapNotNull { instruction ->
                 (instruction as? ReferenceInstruction)?.reference as? MethodReference
             }
@@ -65,7 +66,7 @@ object SdkPayLoyaltyConfigFingerprint : Fingerprint(
                         methodReference.parameterTypes == listOf("Ljava/lang/String;") &&
                         methodReference.returnType == "Z"
                 }
-        } == true
+        } == true)
     },
 )
 

@@ -71,9 +71,11 @@ val disableBackgroundTelemetryWorkersPatch = bytecodePatch(
             var terminalSubclass: String? = null
             classDefForEach { classDef ->
                 if (classDef.superclass != resultBaseType) return@classDefForEach
+                if (!com.android.tools.smali.dexlib2.AccessFlags.PUBLIC.isSet(classDef.accessFlags)) return@classDefForEach
 
                 val hasNoArgConstructor = classDef.methods.any {
-                    it.name == "<init>" && it.parameterTypes.isEmpty()
+                    it.name == "<init>" && it.parameterTypes.isEmpty() &&
+                        com.android.tools.smali.dexlib2.AccessFlags.PUBLIC.isSet(it.accessFlags)
                 }
                 val hasDataConstructor = classDef.methods.any {
                     it.name == "<init>" && it.parameterTypes.size == 1
@@ -86,22 +88,17 @@ val disableBackgroundTelemetryWorkersPatch = bytecodePatch(
 
             val subclass = terminalSubclass
                 ?: throw PatchException(
-                    "Disable background telemetry workers: could not find a terminal " +
+                    "Disable background telemetry workers: could not find a public terminal " +
                         "(non-retry) Result subclass of $resultBaseType for $label.",
                 )
 
-            // Reuse the implicit `this` parameter register (p0) rather than a fresh local
-            // (v0): these are zero-arg instance methods, so p0 is the only register
-            // guaranteed to exist regardless of the method's declared .locals count, and
-            // we return immediately afterward so overwriting `this` is safe (same idiom
-            // as the xob0t-ported DisableAppMetricaPatch's `const/4 p0, 0x0` stub).
             method.addInstructions(
                 0,
                 """
                     new-instance p0, $subclass
-                    invoke-direct {p0}, $subclass-><init>()V
+                    invoke-direct/range { p0 .. p0 }, $subclass-><init>()V
                     return-object p0
-                """,
+                """.trimIndent(),
             )
             patchedWorkers++
         }

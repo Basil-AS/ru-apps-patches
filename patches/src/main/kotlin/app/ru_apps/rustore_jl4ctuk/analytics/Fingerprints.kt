@@ -7,6 +7,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
+import app.shared.containsAllStrings
 
 private const val ALTCRAFT_WORKER =
     "Lru/vk/store/lib/analytics/system/altcraft/presentation/AltCraftFlushEventsWorker;"
@@ -81,10 +82,10 @@ object MyTrackerSendFingerprint : Fingerprint(
 object RequestDeviceIdFingerprint : Fingerprint(
     returnType = "Ljava/lang/String;",
     parameters = emptyList(),
-    strings = listOf("android_id"),
     custom = { method, classDef ->
-        classDef.sourceFile == "DeviceInfoProvider.kt" &&
-            method.implementation != null
+        method.containsAllStrings("android_id") &&
+            (classDef.sourceFile == "DeviceInfoProvider.kt" &&
+            method.implementation != null)
     },
 )
 
@@ -143,11 +144,11 @@ object GoogleDataTransportAlarmFingerprint : Fingerprint(
 object WorkManagerCancelUniqueImplementationFingerprint : Fingerprint(
     returnType = "L",
     parameters = listOf("Ljava/lang/String;"),
-    strings = listOf("CancelWorkByName_"),
     custom = { method, classDef ->
-        classDef.sourceFile == "WorkManagerImpl.java" &&
+        method.containsAllStrings("CancelWorkByName_") &&
+            (classDef.sourceFile == "WorkManagerImpl.java" &&
             classDef.superclass != null &&
-            method.implementation != null
+            method.implementation != null)
     },
 )
 
@@ -155,24 +156,22 @@ object WorkManagerCancelUniqueImplementationFingerprint : Fingerprint(
 object SuperAppStatSenderFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L", "Z", "Z", "L", "Z"),
-    strings = listOf(
-        "statEvents.addSAKMobile",
-        "statEvents.addSAKMobileAnonymously",
-    ),
+    custom = { method, _ -> method.containsAllStrings("statEvents.addSAKMobile",
+        "statEvents.addSAKMobileAnonymously",) },
 )
 
 /** Matches the common SuperAppKit event commit path before filtering and serialization. */
 object SuperAppStatEventCommitFingerprint : Fingerprint(
     returnType = "L",
     parameters = emptyList(),
-    strings = listOf("Event validation error for "),
+    custom = { method, _ -> method.containsAllStrings("Event validation error for ") },
 )
 
 /** Matches the StatLog task scheduler before it posts recurring handler callbacks. */
 object SuperAppStatDaemonScheduleFingerprint : Fingerprint(
     returnType = "V",
     parameters = emptyList(),
-    strings = listOf("post task failure"),
+    custom = { method, _ -> method.containsAllStrings("post task failure") },
 )
 
 /** Matches VK Push's crash-reporter factory, which contains a built-in no-op fallback. */
@@ -184,13 +183,11 @@ object PushCrashReporterFactoryFingerprint : Fingerprint(
         "L",
         "L",
     ),
-    strings = listOf(
-        "Using real crash reporter",
-        "Using stub crash reporter",
-    ),
     custom = { method, classDef ->
-        classDef.sourceFile == "CrashSenderRepositoryFactory.kt" &&
-            method.implementation != null
+        method.containsAllStrings("Using real crash reporter",
+        "Using stub crash reporter",) &&
+            (classDef.sourceFile == "CrashSenderRepositoryFactory.kt" &&
+            method.implementation != null)
     },
 )
 
@@ -343,40 +340,40 @@ object OmicronMultiAccountScheduleFingerprint : Fingerprint(
 object InstallIdentifierInitializerFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Lau0/d;"),
-    strings = listOf("InstallIdentifierSyncWorker"),
     custom = { method, classDef ->
-        classDef.sourceFile == "InstallIdentifierInitializer.kt" &&
-            method.implementation != null
+        method.containsAllStrings("InstallIdentifierSyncWorker") &&
+            (classDef.sourceFile == "InstallIdentifierInitializer.kt" &&
+            method.implementation != null)
     },
 )
 
 object RemoteAnalyticsInitializerFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Lau0/d;"),
-    strings = listOf("SendAnalyticsEventPeriodicWorker"),
     custom = { method, classDef ->
-        classDef.sourceFile == "RemoteAnalyticsInitializer.kt" &&
-            method.implementation != null
+        method.containsAllStrings("SendAnalyticsEventPeriodicWorker") &&
+            (classDef.sourceFile == "RemoteAnalyticsInitializer.kt" &&
+            method.implementation != null)
     },
 )
 
 object RemoteAnalyticsSchedulerFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Lau0/d;"),
-    strings = listOf("SendAnalyticsEventWorker"),
     custom = { method, classDef ->
-        classDef.sourceFile == "SendAnalyticsEventWorkerScheduler.kt" &&
-            method.implementation != null
+        method.containsAllStrings("SendAnalyticsEventWorker") &&
+            (classDef.sourceFile == "SendAnalyticsEventWorkerScheduler.kt" &&
+            method.implementation != null)
     },
 )
 
 object UsageStatsInitializerFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Lau0/d;"),
-    strings = listOf("UsageStatsCollectorWorker"),
     custom = { method, classDef ->
-        classDef.sourceFile == "UsageStatsInitializer.kt" &&
-            method.implementation != null
+        method.containsAllStrings("UsageStatsCollectorWorker") &&
+            (classDef.sourceFile == "UsageStatsInitializer.kt" &&
+            method.implementation != null)
     },
 )
 
@@ -386,10 +383,10 @@ object PublisherTrackingScheduleFingerprint : Fingerprint(
         "Ljava/lang/String;",
         "Ljava/lang/String;",
     ),
-    strings = listOf("TRACKING_URL", "PACKAGE_NAME_KEY"),
     custom = { method, classDef ->
-        classDef.sourceFile == "TrackingUrlRepositoryImpl.kt" &&
-            method.implementation != null
+        method.containsAllStrings("TRACKING_URL", "PACKAGE_NAME_KEY") &&
+            (classDef.sourceFile == "TrackingUrlRepositoryImpl.kt" &&
+            method.implementation != null)
     },
 )
 

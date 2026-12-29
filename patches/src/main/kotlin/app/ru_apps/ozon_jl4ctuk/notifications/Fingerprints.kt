@@ -2,6 +2,7 @@
 package app.ru_apps.ozon_jl4ctuk.notifications
 
 import app.morphe.patcher.Fingerprint
+import app.shared.containsAllStrings
 
 /**
  * Matches the shared Ozon Push SDK handler used by FCM, RuStore Push, and HMS.
@@ -20,5 +21,5 @@ object OzonPushServiceDelegateFingerprint : Fingerprint(
         "L",
         "Ljava/lang/String;",
     ),
-    strings = listOf("OzonPushServiceDelegate"),
+    custom = { method, _ -> method.containsAllStrings("OzonPushServiceDelegate") },
 )

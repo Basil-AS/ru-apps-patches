@@ -2,6 +2,7 @@
 package app.ru_apps.ozon_jl4ctuk.telemetry
 
 import app.morphe.patcher.Fingerprint
+import app.shared.containsAllStrings
 
 object OzonTrackerEnabledFingerprint : Fingerprint(
     definingClass = "Lru/ozon/app/android/analytics/tracker/OzonTrackerSettings;",
@@ -56,7 +57,7 @@ object OzonLoggerUploaderConstructorFingerprint : Fingerprint(
     name = "<init>",
     returnType = "V",
     parameters = listOf("L"),
-    strings = listOf("https://xapi.ozon.ru/api/logs-shredder/log"),
+    custom = { method, _ -> method.containsAllStrings("https://xapi.ozon.ru/api/logs-shredder/log") },
 )
 
 object FintechGraylogWorkerFingerprint : Fingerprint(

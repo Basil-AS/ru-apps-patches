@@ -37,7 +37,16 @@ val bypassVpnCheckPatch = bytecodePatch(
     compatibleWith(COMPATIBILITY_MAX)
     execute {
         VpnCheckerFingerprint.method.apply {
-            val targetIndex = instructions.indexOfFirst { it.opcode == Opcode.FILLED_NEW_ARRAY_RANGE }
+            val targetIndex = instructions.indexOfFirst { instruction ->
+                instruction.opcode == Opcode.FILLED_NEW_ARRAY_RANGE &&
+                    (instruction as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)
+                        ?.reference?.toString() == "[Ljava/lang/String;"
+            }
+            if (targetIndex < 0) {
+                throw app.morphe.patcher.patch.PatchException(
+                    "MAX Bypass VPN check: String[] FILLED_NEW_ARRAY_RANGE not found",
+                )
+            }
             val startReg = getInstruction<RegisterRangeInstruction>(targetIndex).startRegister
             replaceInstruction(targetIndex, "const-string v$startReg, \"$IP_CHECKER\"")
             addInstructions(targetIndex + 1, """filled-new-array/range {v$startReg .. v$startReg}, [Ljava/lang/String;""")

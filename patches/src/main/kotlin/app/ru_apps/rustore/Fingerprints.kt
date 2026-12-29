@@ -2,6 +2,7 @@
 package app.ru_apps.rustore
 
 import app.morphe.patcher.Fingerprint
+import app.shared.containsAllStrings
 
 internal fun methodFingerprint(
     definingClass: String,
@@ -14,7 +15,7 @@ internal fun methodFingerprint(
     name = name,
     returnType = returnType,
     parameters = parameters,
-    strings = strings
+    custom = { method, _ -> method.containsAllStrings(strings) },
 )
 
 // definingClass moved from Lz41/hj; to Lb51/ol; - confirmed via live decompile

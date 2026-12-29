@@ -2,6 +2,7 @@
 package app.ru_apps.ozonbank.home
 
 import app.morphe.patcher.Fingerprint
+import app.shared.containsAllStrings
 
 /** Matches the WebView callback used after an Ozon Bank page finishes loading. */
 object FintechWebViewPageFinishedFingerprint : Fingerprint(
@@ -11,7 +12,7 @@ object FintechWebViewPageFinishedFingerprint : Fingerprint(
         "Landroid/webkit/WebView;",
         "Ljava/lang/String;",
     ),
-    strings = listOf("FintechWebViewClient", "onPageFinished: "),
+    custom = { method, _ -> method.containsAllStrings("FintechWebViewClient", "onPageFinished: ") },
 )
 
 /** Matches the native Cbottom bridge that receives sheet payloads from the bank WebView. */
@@ -23,5 +24,5 @@ object ShowCbottomBridgeHandleSyncFingerprint : Fingerprint(
         "Ljava/lang/ref/WeakReference;",
         "Ljava/lang/String;",
     ),
-    strings = listOf("show parameterJson="),
+    custom = { method, _ -> method.containsAllStrings("show parameterJson=") },
 )

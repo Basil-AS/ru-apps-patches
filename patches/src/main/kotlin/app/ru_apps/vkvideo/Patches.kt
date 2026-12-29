@@ -7,7 +7,6 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.privacy.patches.analytics.jl4ctuk.disableAnalyticsDependency
 import app.ru_apps.vkvideo.Constants.VK_VIDEO
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -24,8 +23,6 @@ val disableInAppUpdatePatch = bytecodePatch(
     default = false
 ) {
     compatibleWith(VK_VIDEO)
-
-    dependsOn(disableAnalyticsDependency)
 
     execute {
         InAppUpdateBootstrapFingerprint.method.addInstruction(0, "return-void")
@@ -291,13 +288,19 @@ val filterClipServerFeedAdsPatch = bytecodePatch(
             addInstructions(
                 0,
                 """
-                    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+                    invoke-direct/range { p0 .. p0 }, Ljava/lang/Object;-><init>()V
                     iput-object p2, p0, $pageAnchorField
+                    if-eqz p1, :morphe_empty_clips
                     new-instance p2, Ljava/util/ArrayList;
-                    invoke-direct {p2, p1}, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
+                    invoke-direct { p2, p1 }, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
+                    goto :morphe_store_clips
+                    :morphe_empty_clips
+                    new-instance p2, Ljava/util/ArrayList;
+                    invoke-direct { p2 }, Ljava/util/ArrayList;-><init>()V
+                    :morphe_store_clips
                     iput-object p2, p0, $itemsField
                     return-void
-                """
+                """.trimIndent()
             )
         }
 
@@ -422,13 +425,13 @@ val filterClipSdkAdsPatch = bytecodePatch(
             addInstructionsWithLabels(
                 0,
                 """
-                    invoke-static {p1}, Lzz0/c;->f(Lcom/vk/clips/sdk/shared/api/deps/video/SdkVideoFile;)Z
-                    move-result v0
-                    if-eqz v0, :original
+                    invoke-static { p1 }, Lzz0/c;->f(Lcom/vk/clips/sdk/shared/api/deps/video/SdkVideoFile;)Z
+                    move-result t0
+                    if-eqz t0, :original
 
-                    const/4 v0, 0x0
-                    return-object v0
-                """,
+                    const/4 t0, 0x0
+                    return-object t0
+                """.trimIndent(),
                 ExternalLabel("original", getInstruction(0))
             )
         }
@@ -505,13 +508,13 @@ val blockDeepMidrollAdsPatch = bytecodePatch(
             addInstructionsWithLabels(
                 0,
                 """
-                    const-string v0, "midroll"
-                    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-                    move-result v0
-                    if-eqz v0, :original
+                    const-string t0, "midroll"
+                    invoke-virtual { t0, p1 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                    move-result t0
+                    if-eqz t0, :original
 
                     return-void
-                """,
+                """.trimIndent(),
                 ExternalLabel("original", getInstruction(0))
             )
         }

@@ -1,19 +1,19 @@
 // Ported from xob0t/morphe-patches (GPLv3), app/avito/patches/updates/DisableUpdatePromptsPatch.kt.
 package app.ru_apps.avito.updates
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.smali.ExternalLabel
+import app.ru_apps.avito.Constants.COMPATIBILITY_AVITO
 import app.ru_apps.avito.settings.MorpheSettingsRegistry
 import app.ru_apps.avito.settings.morpheSettingsPatch
-import app.ru_apps.avito.Constants.COMPATIBILITY_AVITO
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patcher.util.smali.ExternalLabel
 
 private const val MORPHE_SETTINGS_CLASS = "Lapp/avito/morphe/MorpheSettings;"
 private const val SETTING_KEY = "avito_disable_updates"
 
 @Suppress("unused")
-val disableUpdatePromptsPatch = bytecodePatch(
+val disableUpdatePromptsPatch = patch(
     name = "Disable update prompts",
     description = "Prevents Avito's force-update screen opener from launching update screens. " +
         "Toggleable in Настройки Morphe.",
@@ -32,20 +32,18 @@ val disableUpdatePromptsPatch = bytecodePatch(
             order = 20,
         )
 
-        // Gate the opener: return early (suppress the update screen) only while the
-        // toggle is on; otherwise fall through to Avito's stock behaviour, so the
-        // user can flip it off at runtime without rebuilding.
         val method = ForceUpdateOpenFingerprint.method
-        method.addInstructionsWithLabels(
+        // Use Morphe 2.8+ temporary registers so p0/p1 are never clobbered on methods with < 2 locals.
+        method.addInstructions(
             0,
             """
-                const-string v0, "$SETTING_KEY"
-                const/4 v1, 0x1
-                invoke-static {v0, v1}, $MORPHE_SETTINGS_CLASS->isEnabled(Ljava/lang/String;Z)Z
-                move-result v0
-                if-eqz v0, :stock
+                const-string t0, "$SETTING_KEY"
+                const/4 t1, 0x1
+                invoke-static { t0, t1 }, $MORPHE_SETTINGS_CLASS->isEnabled(Ljava/lang/String;Z)Z
+                move-result t0
+                if-eqz t0, :stock
                 return-void
-            """,
+            """.trimIndent(),
             ExternalLabel("stock", method.getInstruction(0)),
         )
     }

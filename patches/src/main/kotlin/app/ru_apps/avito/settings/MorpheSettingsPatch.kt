@@ -55,7 +55,7 @@ private fun Method.isKonveyorBind(definingClass: String, getItem: Method): Boole
  * entry; declared `exported` so it can also be opened directly for testing via
  * `adb shell am start`.
  */
-val registerMorpheSettingsActivityPatch = resourcePatch {
+private val registerMorpheSettingsActivityPatch = resourcePatch {
     compatibleWith(COMPATIBILITY_AVITO)
 
     execute {
@@ -68,7 +68,7 @@ val registerMorpheSettingsActivityPatch = resourcePatch {
 
             val activity = document.createElement("activity")
             activity.setAttribute("android:name", MORPHE_SETTINGS_ACTIVITY)
-            activity.setAttribute("android:exported", "true")
+            activity.setAttribute("android:exported", "false")
             activity.setAttribute("android:label", "Настройки Morphe")
             activity.setAttribute("android:theme", "@style/Theme.Avito")
             application.appendChild(activity)

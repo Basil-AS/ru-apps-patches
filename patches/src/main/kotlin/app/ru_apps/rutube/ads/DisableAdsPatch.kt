@@ -68,18 +68,23 @@ val disableAdsPatch = bytecodePatch(
         }
 
         val guardFlagIndex = (kernelConstructionIndex - 1 downTo 0).firstOrNull { index ->
-            instructions[index].opcode == Opcode.SGET_BOOLEAN
+            val inst = instructions[index]
+            if (inst.opcode != Opcode.SGET_BOOLEAN) return@firstOrNull false
+            val reg = (inst as OneRegisterInstruction).registerA
+            (index + 1 until kernelConstructionIndex).any { branchIdx ->
+                val branch = instructions[branchIdx]
+                branch.opcode in setOf(Opcode.IF_EQZ, Opcode.IF_NEZ) &&
+                    (branch as? OneRegisterInstruction)?.registerA == reg
+            }
         } ?: throw PatchException(
-            "Could not find the one-shot init guard (sget-boolean) preceding the ad " +
+            "Could not find the one-shot init guard (sget-boolean + branch) preceding the ad " +
                 "SDK kernel construction in RtApp.onCreate()",
         )
 
         val guardRegister = (instructions[guardFlagIndex] as OneRegisterInstruction).registerA
         onCreateMethod.addInstructions(
             guardFlagIndex + 1,
-            // const/16 (not const/4) because onCreate() has enough locals that the
-            // guard register is not guaranteed to fit in const/4's 4-bit register field.
-            "const/16 v$guardRegister, 0x1",
+            app.shared.intConstant(guardRegister, 1),
         )
     }
 }

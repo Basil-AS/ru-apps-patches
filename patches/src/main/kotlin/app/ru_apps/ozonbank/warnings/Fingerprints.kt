@@ -2,6 +2,7 @@
 package app.ru_apps.ozonbank.warnings
 
 import app.morphe.patcher.Fingerprint
+import app.shared.containsAllStrings
 
 /** Matches the central provider that reports VPN state inside Ozon Bank. */
 object WebViewVpnStateFingerprint : Fingerprint(
@@ -17,9 +18,7 @@ object WebViewNetworkTypeFingerprint : Fingerprint(
     returnType =
         "Lru/ozon/fintech/features/finwebview/domain/nativebridge/NativeResult;",
     parameters = emptyList(),
-    strings = listOf(
-        "Cellular()",
+    custom = { method, _ -> method.containsAllStrings("Cellular()",
         "There is no instance of ConnectivityManager",
-        "Exception while get network info",
-    ),
+        "Exception while get network info",) },
 )

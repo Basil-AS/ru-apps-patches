@@ -32,6 +32,7 @@ object VisualRubricatorElementFingerprint : Fingerprint(
  */
 object FavoritesTabsConsumerFingerprint : Fingerprint(
     definingClass = "Lcom/avito/android/user_favorites/",
+    isStatic = false,
     returnType = "V",
     parameters = listOf("Ljava/util/List;"),
     // The method reads UserFavoritesTabsRenderMode enum values; match a field access
@@ -66,6 +67,7 @@ object FavoritesTabsControlMapperFingerprint : Fingerprint(
  */
 object FavoritesChangesFingerprint : Fingerprint(
     definingClass = "Lcom/avito/android/user_favorites/",
+    isStatic = false,
     returnType = "Ljava/lang/String;",
     parameters = emptyList(),
     filters = listOf(
@@ -85,6 +87,7 @@ object FavoritesChangesFingerprint : Fingerprint(
  */
 object ExpandablePanelCollapsedLinesFingerprint : Fingerprint(
     definingClass = "Lcom/avito/android/util/ExpandablePanelLayout;",
+    isStatic = false,
     returnType = "V",
     parameters = listOf("Ljava/lang/Integer;"),
 )
@@ -99,6 +102,7 @@ object ExpandablePanelCollapsedLinesFingerprint : Fingerprint(
  */
 object ProfileWidgetsConverterFingerprint : Fingerprint(
     definingClass = "Lcom/avito/android/profile/pro/impl/converters/",
+    isStatic = false,
     returnType = "Ljava/util/List;",
     parameters = listOf(
         "Ljava/util/",
@@ -121,6 +125,7 @@ object ProfileWidgetsConverterFingerprint : Fingerprint(
  */
 object OfferRecommendationsLoadFingerprint : Fingerprint(
     definingClass = "Lcom/avito/android/advert/item/similars/",
+    isStatic = false,
     returnType = "V",
     parameters = listOf("Lcom/avito/android/remote/model/AdvertDetails;"),
     filters = listOf(
