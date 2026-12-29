@@ -3,7 +3,10 @@ extension {
 }
 
 android {
-    namespace = "app.template.extension"
+    namespace = "app.avito.morphe.extension"
+    defaultConfig {
+        minSdk = 28
+    }
 }
 
 // The extension is pure Java and must not bundle the Kotlin runtime: the merged
