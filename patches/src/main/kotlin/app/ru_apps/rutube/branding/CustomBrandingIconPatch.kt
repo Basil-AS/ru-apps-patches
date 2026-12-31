@@ -93,15 +93,25 @@ private fun File.imageWidth(): Int = when (extension.lowercase()) {
     else -> throw PatchException("$name is neither a PNG nor a WebP file.")
 }
 
+private fun java.io.InputStream.readUpTo(buffer: ByteArray): Int {
+    var total = 0
+    while (total < buffer.size) {
+        val count = read(buffer, total, buffer.size - total)
+        if (count < 0) break
+        total += count
+    }
+    return total
+}
+
 private fun File.pngWidth(): Int = inputStream().use { stream ->
     val header = ByteArray(24)
-    if (stream.readNBytes(header, 0, 24) != 24) throw PatchException("$name is not a PNG.")
+    if (stream.readUpTo(header) != 24) throw PatchException("$name is not a PNG.")
     header.copyOfRange(16, 20).fold(0) { acc, byte -> (acc shl 8) or (byte.toInt() and 0xFF) }
 }
 
 private fun File.webpWidth(): Int = inputStream().use { stream ->
     val header = ByteArray(30)
-    val read = stream.readNBytes(header, 0, 30)
+    val read = stream.readUpTo(header)
     if (read < 25 ||
         header.copyOfRange(0, 4).toString(Charsets.US_ASCII) != "RIFF" ||
         header.copyOfRange(8, 12).toString(Charsets.US_ASCII) != "WEBP"
