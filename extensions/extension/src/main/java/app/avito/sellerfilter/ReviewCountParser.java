@@ -14,9 +14,10 @@ public final class ReviewCountParser {
     private static final Pattern PARENTHESISED_COUNT =
             Pattern.compile("\\(([\\d\\s\\u00a0\\u202f]+)\\)");
     private static final Pattern THOUSANDS_COUNT =
-            Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*тыс\\.?\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*тыс\\.?(?![\\p{L}\\p{N}])",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern REVIEWS_WORD_COUNT =
-            Pattern.compile("(\\d[\\d\\s\\u00a0\\u202f]*)\\s*отзыв(?:а|ов)?\\b",
+            Pattern.compile("(\\d[\\d\\s\\u00a0\\u202f]*)\\s*отзыв(?:а|ов)?(?![\\p{L}\\p{N}])",
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern PLAIN_INTEGER =
             Pattern.compile("^[\\d\\s\\u00a0\\u202f]+$");

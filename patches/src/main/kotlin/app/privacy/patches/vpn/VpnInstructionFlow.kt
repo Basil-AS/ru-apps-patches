@@ -139,12 +139,16 @@ internal fun isVpnNameComparison(ref: MethodReference, args: List<VpnValue>): Bo
     val symmetric = (ref.definingClass == "Ljava/lang/String;" && ref.name in setOf("equals", "equalsIgnoreCase") &&
         signature.size == 1 && signature[0] in setOf("Ljava/lang/String;", "Ljava/lang/Object;")) ||
         (ref.definingClass == "Lkotlin/jvm/internal/Intrinsics;" && ref.name == "areEqual" && signature == listOf("Ljava/lang/Object;", "Ljava/lang/Object;")) ||
-        (ref.definingClass == "Lkotlin/text/StringsKt;" && ref.name == "equals" &&
-            (signature == listOf("Ljava/lang/String;", "Ljava/lang/String;", "Z") || signature == listOf("Ljava/lang/String;", "Ljava/lang/String;")))
+        (ref.definingClass == "Lkotlin/text/StringsKt;" &&
+            (ref.name == "equals" && (signature == listOf("Ljava/lang/String;", "Ljava/lang/String;", "Z") || signature == listOf("Ljava/lang/String;", "Ljava/lang/String;")) ||
+                ref.name == "equals\$default" && signature == listOf("Ljava/lang/String;", "Ljava/lang/String;", "Z", "I", "Ljava/lang/Object;")))
     val prefixOrContains = (ref.definingClass == "Ljava/lang/String;" && ref.name in setOf("startsWith", "contains") &&
         signature.size == 1 && signature[0] in setOf("Ljava/lang/String;", "Ljava/lang/CharSequence;")) ||
-        (ref.definingClass == "Lkotlin/text/StringsKt;" && ref.name in setOf("startsWith", "contains") &&
-            signature.size >= 2 && signature[0] == "Ljava/lang/CharSequence;" && signature[1] in setOf("Ljava/lang/String;", "Ljava/lang/CharSequence;"))
+        (ref.definingClass == "Lkotlin/text/StringsKt;" &&
+            ref.name in setOf("startsWith", "startsWith\$default", "contains", "contains\$default") &&
+            signature.size >= 2 &&
+            signature[0] in setOf("Ljava/lang/String;", "Ljava/lang/CharSequence;") &&
+            signature[1] in setOf("Ljava/lang/String;", "Ljava/lang/CharSequence;"))
     if (!symmetric && !prefixOrContains) return false
     fun matches(source: VpnValue, token: VpnValue): Boolean {
         val text = (token as? VpnValue.Text)?.value?.lowercase(Locale.ROOT) ?: return false
