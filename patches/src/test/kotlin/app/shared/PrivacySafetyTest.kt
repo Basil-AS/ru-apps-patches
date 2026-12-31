@@ -173,14 +173,14 @@ class PrivacySafetyTest {
     fun `constructor reusing p0 register is skipped instead of emitting VerifyError`() {
         val target = method(body = listOf(
             ImmutableInstruction22c(
-                Opcode.IPUT_OBJECT, 2, 1,
+                Opcode.IGET_OBJECT, 1, 2,
                 ImmutableFieldReference("Lother;", "tmp", "Ljava/lang/Object;"),
             ),
             ImmutableInstruction10x(Opcode.RETURN_VOID),
         ))
         assertEquals(0, target.disableSendingBeforeConstructorReturns())
         assertEquals(
-            listOf(Opcode.IPUT_OBJECT, Opcode.RETURN_VOID),
+            listOf(Opcode.IGET_OBJECT, Opcode.RETURN_VOID),
             target.implementation!!.instructions.map { it.opcode },
         )
     }

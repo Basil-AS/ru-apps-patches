@@ -47,26 +47,29 @@ object SdkPayLoyaltyConfigFingerprint : Fingerprint(
     returnType = "L",
     parameters = emptyList(),
     custom = { method, _ ->
-        method.containsAllStrings(LOYALTY_FLAG_KEY) &&
-            (val calls = method.implementation?.instructions
-            ?.mapNotNull { instruction ->
-                (instruction as? ReferenceInstruction)?.reference as? MethodReference
-            }
-
-        calls?.let { methodCalls ->
-            methodCalls.any { methodReference ->
-                methodReference.definingClass == "Ljava/util/Map;" &&
-                    methodReference.name == "get" &&
-                    methodReference.parameterTypes == listOf("Ljava/lang/Object;") &&
-                    methodReference.returnType == "Ljava/lang/Object;"
-            } &&
-                methodCalls.any { methodReference ->
-                    methodReference.definingClass == "Ljava/lang/Boolean;" &&
-                        methodReference.name == "parseBoolean" &&
-                        methodReference.parameterTypes == listOf("Ljava/lang/String;") &&
-                        methodReference.returnType == "Z"
+        if (!method.containsAllStrings(LOYALTY_FLAG_KEY)) {
+            false
+        } else {
+            val calls = method.implementation?.instructions
+                ?.mapNotNull { instruction ->
+                    (instruction as? ReferenceInstruction)?.reference as? MethodReference
                 }
-        } == true)
+
+            calls?.let { methodCalls ->
+                methodCalls.any { methodReference ->
+                    methodReference.definingClass == "Ljava/util/Map;" &&
+                        methodReference.name == "get" &&
+                        methodReference.parameterTypes == listOf("Ljava/lang/Object;") &&
+                        methodReference.returnType == "Ljava/lang/Object;"
+                } &&
+                    methodCalls.any { methodReference ->
+                        methodReference.definingClass == "Ljava/lang/Boolean;" &&
+                            methodReference.name == "parseBoolean" &&
+                            methodReference.parameterTypes == listOf("Ljava/lang/String;") &&
+                            methodReference.returnType == "Z"
+                    }
+            } == true
+        }
     },
 )
 

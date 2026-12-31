@@ -34,8 +34,8 @@ object KasperskyScannerDtoIsPeriodicScanEnabledFingerprint : Fingerprint(
 object KasperskyScannerWorkerEnqueuePeriodicFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     parameters = listOf("L"),
-    custom = { _, classDef ->
-        _.containsAllStrings("PeriodicKasperskyScanner") &&
+    custom = { method, classDef ->
+        method.containsAllStrings("PeriodicKasperskyScanner") &&
             (classDef.sourceFile == "AppInitializers.kt")
     },
 )
