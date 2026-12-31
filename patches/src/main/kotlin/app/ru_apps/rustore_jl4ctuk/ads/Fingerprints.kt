@@ -5,6 +5,7 @@ import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import app.shared.containsAllStrings
 
 private const val PERSONAL_RECOMMENDATION_ADVERTISEMENT_DTO =
     "Lru/vk/store/feature/storeapp/recommendation/personal/impl/data/" +
@@ -21,15 +22,15 @@ private val PROMO_SCREEN_FIELDS =
     setOf("INTERESTING", "APPS", "GAMES", "KIOSK", "APP_CARD", "SEARCH")
 
 private val AdvertisementIdsClassFingerprint = Fingerprint(
-    strings = listOf("AdvertisementIds(gaid=", ", hoaid=", ", androidId="),
+    custom = { method, _ -> method.containsAllStrings("AdvertisementIds(gaid=", ", hoaid=", ", androidId=") },
 )
 
 private val AdvertisingSettingClassFingerprint = Fingerprint(
-    strings = listOf("Setting(settingId=", ", iconUrl=", ", value="),
+    custom = { method, _ -> method.containsAllStrings("Setting(settingId=", ", iconUrl=", ", value=") },
 )
 
 private val AdvertisingAgreementSettingClassFingerprint = Fingerprint(
-    strings = listOf("AgreementSetting(id=", ", value="),
+    custom = { method, _ -> method.containsAllStrings("AgreementSetting(id=", ", value=") },
 )
 
 /** Matches the model carrying stable advertising identifiers. */

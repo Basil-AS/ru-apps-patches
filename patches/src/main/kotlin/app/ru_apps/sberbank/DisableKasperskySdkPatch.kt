@@ -34,12 +34,19 @@ val disableKasperskySdkPatch = resourcePatch(
         document("AndroidManifest.xml").use { document ->
             val application = document.documentElement.childrenNamed("application").single() as Element
 
-            val disabledComponents = application.disableComponentsWhere { name ->
-                name.startsWith("com.kavsdk.") ||
-                    name.startsWith("ru.sberbank.mobile.feature.kavsdk.")
-            }
+            val disabledComponents = application.childrenNamed("service", "receiver", "provider")
+                .filter { component ->
+                    val name = component.getAttribute("android:name")
+                    name.startsWith("com.kavsdk.") ||
+                        name.startsWith("ru.sberbank.mobile.feature.kavsdk.")
+                }
+                .onEach { component ->
+                    component.setAttribute("android:enabled", "false")
+                    component.setAttribute("android:exported", "false")
+                }
+                .size
 
-            println("Disable Kaspersky SDK: disabled $disabledComponents manifest components.")
+            println("Disable Kaspersky SDK: disabled $disabledComponents background manifest components.")
         }
     }
 }

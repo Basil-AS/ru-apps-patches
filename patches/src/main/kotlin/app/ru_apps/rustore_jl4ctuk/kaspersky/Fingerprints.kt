@@ -2,6 +2,7 @@
 package app.ru_apps.rustore_jl4ctuk.kaspersky
 
 import app.morphe.patcher.Fingerprint
+import app.shared.containsAllStrings
 
 /**
  * Matches `KasperskyScannerDto.isPeriodicScanEnabled()`, the persisted flag
@@ -33,8 +34,10 @@ object KasperskyScannerDtoIsPeriodicScanEnabledFingerprint : Fingerprint(
 object KasperskyScannerWorkerEnqueuePeriodicFingerprint : Fingerprint(
     returnType = "Ljava/lang/Object;",
     parameters = listOf("L"),
-    strings = listOf("PeriodicKasperskyScanner"),
-    custom = { _, classDef -> classDef.sourceFile == "AppInitializers.kt" },
+    custom = { method, classDef ->
+        method.containsAllStrings("PeriodicKasperskyScanner") &&
+            (classDef.sourceFile == "AppInitializers.kt")
+    },
 )
 
 /** Matches the coroutine implementation of the already-enqueued Kaspersky scan worker. */

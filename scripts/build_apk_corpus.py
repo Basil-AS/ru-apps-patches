@@ -11,7 +11,6 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import struct
@@ -19,10 +18,12 @@ import subprocess
 import sys
 import zipfile
 import zlib
+from pathlib import Path
 
 from loguru import logger
+
 logger.disable('androguard')
-from androguard.core.apk import APK
+from androguard.core.apk import APK  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MORPHE_SHA256 = '273abfc788ea82aaab682827c9c7d79de9366d7b9dff5d57b2bcaf94c574b8b4'
@@ -213,8 +214,8 @@ def build_one(spec, args, classes, bundle_sha):
     patches = spec['selected_patches']
     sources = [Path(p['path']).resolve() for p in spec['inputs']]
     inputs = [{'file': source.name, 'sha256': sha(source), 'size_bytes': source.stat().st_size,
-               'split': row['split']} for source, row in zip(sources, spec['inputs'])]
-    for actual, expected in zip(inputs, spec['inputs']):
+               'split': row['split']} for source, row in zip(sources, spec['inputs'], strict=True)]
+    for actual, expected in zip(inputs, spec['inputs'], strict=True):
         if actual['sha256'] != expected['sha256'] or actual['size_bytes'] != expected['size_bytes']:
             raise ValueError('Original input changed: ' + actual['file'])
     if args.resume and report_path.exists():
@@ -246,10 +247,10 @@ def build_one(spec, args, classes, bundle_sha):
         if len(signer_sets) != 1:
             raise ValueError('Original split signers differ')
         report['original_signatures'] = verified
-        for signature, row in zip(verified, spec['inputs']):
+        for signature, row in zip(verified, spec['inputs'], strict=True):
             if sorted(signature['certificates']) != sorted(row['certificate_sha256']):
                 raise ValueError('Original certificate differs from pinned input inventory')
-        for source, row in zip(sources, spec['inputs']):
+        for source, row in zip(sources, spec['inputs'], strict=True):
             meta = manifest(source)
             for key in ('package', 'version_code'):
                 if str(meta[key]) != str(spec[key]):
@@ -260,14 +261,16 @@ def build_one(spec, args, classes, bundle_sha):
                 raise ValueError('Original split name mismatch')
         if sum(row['split'] is None for row in spec['inputs']) != 1:
             raise ValueError('Exactly one base APK is required')
-        input_apk = next(source for source, row in zip(sources, spec['inputs']) if row['split'] is None)
+        input_apk = next(source for source, row in zip(sources, spec['inputs'], strict=True) if row['split'] is None)
         base_meta = manifest(input_apk)
         if len(sources) > 1:
             split_dir = folder / 'split-inputs'
             split_dir.mkdir(exist_ok=True)
             for old in split_dir.iterdir():
-                if old.is_symlink(): old.unlink()
-                else: raise ValueError('Unexpected non-symlink in private split directory')
+                if old.is_symlink():
+                    old.unlink()
+                else:
+                    raise ValueError('Unexpected non-symlink in private split directory')
             for source in sources:
                 (split_dir / source.name).symlink_to(source)
             input_apk = folder / 'merged-input.apk'
@@ -310,7 +313,8 @@ def build_one(spec, args, classes, bundle_sha):
         original_abis = sorted({name.split('/')[1] for name in before_zip['native']})
         if original_abis:
             patch_args += ['--striplibs=' + ','.join(original_abis)]
-        for patch in patches: patch_args += ['-e', patch]
+        for patch in patches:
+            patch_args += ['-e', patch]
         patch_args.append(input_apk)
         log = command(patch_args, folder / 'patch.log', timeout=900)
         outcome = json.loads(cli_report.read_text(encoding='utf-8-sig'))
@@ -319,7 +323,8 @@ def build_one(spec, args, classes, bundle_sha):
             raise ValueError('Patch selection failed or compatibility validator reported ERROR')
         report['patch_result'] = outcome
         version_file = re.sub(r'[^A-Za-z0-9._-]+', '_', spec['version_name'])
-        output = folder / f"{spec['package']}-{version_file}-beta3.apk"
+        bundle_tag = re.sub(r'[^A-Za-z0-9._-]+', '_', Path(args.bundle).stem.removeprefix('patches-'))
+        output = folder / f"{spec['package']}-{version_file}-{bundle_tag}.apk"
         signed = json_lines(inspect('sign', unsigned, output, args.keystore, args.password_file, log='output-signature.jsonl'))
         if len(signed) != 1 or not signed[0]['verified'] or signed[0]['certificates'] != [args.expected_signer]:
             raise ValueError('Output signer differs from expected private beta certificate')
@@ -350,7 +355,8 @@ def build_one(spec, args, classes, bundle_sha):
         report['output'] = {'file': output.name, 'size_bytes': output.stat().st_size, 'sha256': sha(output)}
         report['status'] = 'static_pass'
         # Retain exact inputs/results and evidence, but discard reproducible intermediates.
-        if work.exists(): shutil.rmtree(work)
+        if work.exists():
+            shutil.rmtree(work)
         unsigned.unlink(missing_ok=True)
     except Exception as error:
         report['status'] = 'failed'
@@ -375,14 +381,16 @@ def main():
     if sha(args.morphe) != MORPHE_SHA256 or sha(args.bundle) != args.expected_bundle_sha:
         raise SystemExit('Tool or bundle digest mismatch')
     args.output.mkdir(mode=0o700, parents=True, exist_ok=True)
-    classes = args.output / 'classes'; classes.mkdir(exist_ok=True)
+    classes = args.output / 'classes'
+    classes.mkdir(exist_ok=True)
     command(['java', '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-cp', args.morphe,
              '-d', classes, ROOT / 'scripts/java/ApkInspection.java', ROOT / 'scripts/java/ApkMethodDiff.java'],
             args.output / 'compile-helpers.log')
     specs = json.loads(args.inputs.read_text())['sets']
     if args.only:
         unknown = set(args.only) - {s['id'] for s in specs}
-        if unknown: raise SystemExit('Unknown set IDs: ' + ', '.join(sorted(unknown)))
+        if unknown:
+            raise SystemExit('Unknown set IDs: ' + ', '.join(sorted(unknown)))
         specs = [s for s in specs if s['id'] in args.only]
     results = []
     for spec in specs:
@@ -394,7 +402,8 @@ def main():
             print('FAILED', spec['id'], str(error), flush=True)
         write_json(args.output / 'corpus-validation.json', {'schema_version': 1, 'source_commit': args.source_commit,
                    'bundle_sha256': args.expected_bundle_sha, 'applications': results})
-    if any(item['status'] != 'static_pass' for item in results): sys.exit(1)
+    if any(item['status'] != 'static_pass' for item in results):
+        sys.exit(1)
 
 
 if __name__ == '__main__':

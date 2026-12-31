@@ -336,16 +336,18 @@ public final class MorpheBlockMenu {
         void toggle();
     }
 
-    private static void addToggle(Menu menu, final Context ctx, final int id, String iconName,
+    private static void addToggle(Menu menu, final Context ctx, final int id, final String iconName,
                                   String title, final String blockedMsg, final String unblockedMsg,
                                   final Toggle toggle) {
         try {
-            if (menu.findItem(id) != null) {
-                return;
+            MenuItem item = menu.findItem(id);
+            if (item == null) {
+                // order 1 → placed before Avito's items (which start later).
+                item = menu.add(Menu.NONE, id, 1, title);
+                item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+            } else {
+                item.setTitle(title);
             }
-            // order 1 → placed before Avito's items (which start later).
-            MenuItem item = menu.add(Menu.NONE, id, 1, title);
-            item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
             Drawable icon = drawableByName(ctx, iconName);
             if (icon != null) {
                 item.setIcon(applyTint(icon, toggle.blocked(), iconColor(ctx)));
@@ -464,8 +466,8 @@ public final class MorpheBlockMenu {
                     }
                     button = createButton();
                     int size = dp(40);
-                    android.widget.LinearLayout.LayoutParams params =
-                            new android.widget.LinearLayout.LayoutParams(size, size);
+                    android.view.ViewGroup.LayoutParams params =
+                            new android.view.ViewGroup.LayoutParams(size, size);
                     container.addView(button, params);
                 }
                 bind(button);
@@ -772,13 +774,37 @@ public final class MorpheBlockMenu {
                 row.addView(undo);
             }
 
-            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+            final android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                     android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
-            int m = (int) (16 * d);
-            // Sit above Avito's bottom navigation bar.
-            lp.setMargins(m, m, m, (int) (72 * d));
+            final int m = (int) (16 * d);
+            final int baseBottom = (int) (72 * d);
+            // Sit above Avito's bottom navigation bar and system navigation bar.
+            lp.setMargins(m, m, m, baseBottom);
+            row.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
+                    int navBottom = MorpheTheme.navigationBarInsetBottom(insets);
+                    lp.bottomMargin = baseBottom + navBottom;
+                    v.setLayoutParams(lp);
+                    return insets;
+                }
+            });
+            row.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                    v.requestApplyInsets();
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    if (activeUndoBar == v) {
+                        undoHandler.removeCallbacks(autoDismiss);
+                        activeUndoBar = null;
+                    }
+                }
+            });
             content.addView(row, lp);
             activeUndoBar = row;
 

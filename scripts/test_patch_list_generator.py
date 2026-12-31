@@ -4,19 +4,19 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-
 MODULE_PATH = Path(__file__).resolve().parents[1] / ".github/scripts/generate_patches_readme.py"
 SPEC = importlib.util.spec_from_file_location("patch_readme", MODULE_PATH)
 readme = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(readme)
 
 
-def patch(name, package, version, *, patch_id=None):
+def patch(name, package, version, *, patch_id=None, version_codes=None):
+    if version_codes is None:
+        version_codes = {"ARM64_V8A": 42} if version else None
     value = {
         "name": name, "default": False, "description": "Test purpose",
         "compatiblePackages": [{"packageName": package, "name": package, "targets": [
-            {"version": version, "versionCodes": {"ARM64_V8A": 42} if version else None,
-             "isExperimental": True}
+            {"version": version, "versionCodes": version_codes, "isExperimental": True}
         ]}],
     }
     if patch_id:
@@ -26,19 +26,29 @@ def patch(name, package, version, *, patch_id=None):
 
 class PatchReadmeTests(unittest.TestCase):
     def test_unrestricted_patch_does_not_hide_other_patch_version(self):
-        data = {"version": "1.5.0-beta.1", "patches": [
+        data = {"version": "2.0.0-beta.1", "patches": [
             patch("A generic patch", "com.example", None),
-            patch("Z targeted patch", "com.example", "19.38.0"),
+            patch("Z targeted patch", "com.example", "19.45.0",
+                  version_codes={"ARM64_V8A": 2733, "ARMEABI_V7A": 2733}),
         ]}
-        result = readme.render(data, "owner/repo", "beta")
+        result = readme.render(data, "owner/repo", "beta", status_link="beta-status.md")
         self.assertIn("Версия не ограничена", result)
-        self.assertIn("19.38.0", result)
-        self.assertIn("ARM64_V8A: 42", result)
+        self.assertIn("19.45.0", result)
+        self.assertIn("versionCode: 2733", result)
         self.assertIn("experimental", result)
         self.assertIn("2 определений", result)
+        self.assertIn("[статус beta](beta-status.md)", result)
+
+    def test_distinct_abi_version_codes_stay_explicit(self):
+        data = {"version": "2.0.0-beta.1", "patches": [
+            patch("Multi ABI", "com.example", "1.0",
+                  version_codes={"ARM64_V8A": 1002, "ARMEABI_V7A": 1001}),
+        ]}
+        result = readme.render(data, "owner/repo", "beta")
+        self.assertIn("ARM64_V8A: 1002, ARMEABI_V7A: 1001", result)
 
     def test_same_name_in_different_apps_remains_two_definitions(self):
-        data = {"version": "1.5.0-beta.1", "patches": [
+        data = {"version": "2.0.0-beta.1", "patches": [
             patch("Disable ads", "com.first", "1"),
             patch("Disable ads", "com.second", "2"),
         ]}
@@ -48,7 +58,7 @@ class PatchReadmeTests(unittest.TestCase):
         self.assertIn("com.second:disable-ads", result)
 
     def test_overlapping_same_identity_fails_instead_of_silent_dedup(self):
-        data = {"version": "1.5.0-beta.1", "patches": [
+        data = {"version": "2.0.0-beta.1", "patches": [
             patch("Remove ads", "com.example", "1"),
             patch("Remove ads", "com.example", "2"),
         ]}

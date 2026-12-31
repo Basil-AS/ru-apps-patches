@@ -9,6 +9,9 @@ import java.util.Map;
  * It tests delegation and policy semantics, not an Android framework implementation.
  */
 public final class NetworkCapabilities {
+    public static final int TRANSPORT_CELLULAR = 0;
+    public static final int TRANSPORT_WIFI = 1;
+    public static final int TRANSPORT_ETHERNET = 3;
     public static final int TRANSPORT_VPN = 4;
     public static final int NET_CAPABILITY_NOT_VPN = 15;
 

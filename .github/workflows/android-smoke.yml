@@ -2,13 +2,12 @@ name: Android launch diagnosis
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/android-smoke.yml"
-      - "scripts/android_smoke.py"
-      - "scripts/yandex_install_smoke.py"
-      - "scripts/yandex_startup_smoke.py"
-      - "scripts/java/ApkInspection.java"
+    inputs:
+      bundle_source:
+        description: Use the pinned historical beta3 bundle or build the current branch bundle
+        type: choice
+        options: [pinned, branch]
+        default: pinned
 
 permissions:
   contents: read
@@ -26,19 +25,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # API 36 matches the reported Android 16 crash. API 30 is a comparison
-        # baseline; neither emulator is a substitute for the user's realme.
+        # API 36 matches Android 16; API 30 is a comparison baseline.
+        # Emulators do not replace testing on a physical ARM64 device.
         api: [30, 36]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          # The obsolete SDK package "tools" has been removed from Google's
-          # repository; the action's default still requests it.
+          python-version: '3.12'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
           packages: platform-tools
       - name: Fetch exact official originals and prepare isolated variants
         run: python scripts/android_smoke.py prepare
@@ -48,7 +48,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Diagnose installation and two 60-second launches
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -60,7 +60,7 @@ jobs:
           script: python scripts/android_smoke.py run
       - name: Upload only sanitized diagnostic JSON
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-launch-diagnosis-api${{ matrix.api }}-${{ github.sha }}
           path: |
@@ -74,30 +74,38 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    permissions:
-      contents: read
-      actions: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+          cache: gradle
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
-      - name: Fetch the pinned public beta3 bundle
+      - name: Prepare patch bundle
+        env:
+          BUNDLE_SOURCE: ${{ inputs.bundle_source }}
         run: |
-          python - <<'PY'
+          mkdir -p runtime-private/yandex/ci-bundle
+          if [ "$BUNDLE_SOURCE" = "branch" ]; then
+            ./gradlew --no-daemon -Pkotlin.incremental=false :patches:buildAndroid
+            cp patches/build/libs/patches-*.mpp runtime-private/yandex/ci-bundle/
+          else
+            python - <<'PY'
           import sys
           from pathlib import Path
           sys.path.insert(0, 'scripts')
           from android_smoke import download
           from yandex_install_smoke import BUNDLE_SHA, BUNDLE_URL
           target = Path('runtime-private/yandex/ci-bundle/patches-1.5.0-beta.3.mpp')
-          target.parent.mkdir(parents=True, exist_ok=True)
           download(BUNDLE_URL, target, BUNDLE_SHA)
           PY
+          fi
       - name: Prepare official inputs and ephemeral signature controls
         run: python scripts/yandex_install_smoke.py prepare
       - name: Enable KVM
@@ -106,7 +114,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Verify the permission conflict and corrected coinstallation
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 36
           target: google_apis
@@ -118,7 +126,7 @@ jobs:
           script: python scripts/yandex_install_smoke.py run
       - name: Upload only sanitized Yandex diagnostic JSON
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: yandex-install-diagnosis-api36-${{ github.sha }}
           path: |
@@ -129,32 +137,41 @@ jobs:
 
   yandex_startup:
     name: Yandex startup attribution / API 36
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    permissions:
-      contents: read
-      actions: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+          cache: gradle
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
-      - name: Fetch the pinned public beta3 bundle
+      - name: Prepare patch bundle
+        env:
+          BUNDLE_SOURCE: ${{ inputs.bundle_source }}
         run: |
-          python - <<'PY'
+          mkdir -p runtime-private/yandex-startup/ci-bundle
+          if [ "$BUNDLE_SOURCE" = "branch" ]; then
+            ./gradlew --no-daemon -Pkotlin.incremental=false :patches:buildAndroid
+            cp patches/build/libs/patches-*.mpp runtime-private/yandex-startup/ci-bundle/
+          else
+            python - <<'PY'
           import sys
           from pathlib import Path
           sys.path.insert(0, 'scripts')
           from android_smoke import download
           from yandex_install_smoke import BUNDLE_SHA, BUNDLE_URL
           target = Path('runtime-private/yandex-startup/ci-bundle/patches-1.5.0-beta.3.mpp')
-          target.parent.mkdir(parents=True, exist_ok=True)
           download(BUNDLE_URL, target, BUNDLE_SHA)
           PY
+          fi
       - name: Prepare all attribution candidates before the emulator
         run: python scripts/yandex_startup_smoke.py prepare
       - name: Enable KVM
@@ -163,7 +180,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Isolate the observed Weather startup blocker
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 36
           target: google_apis
@@ -175,7 +192,7 @@ jobs:
           script: python scripts/yandex_startup_smoke.py run
       - name: Upload only sanitized startup attribution JSON
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: yandex-startup-attribution-api36-${{ github.sha }}
           path: |

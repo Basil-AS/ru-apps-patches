@@ -200,8 +200,8 @@ val maskAppVpnInterfaceChecksPatch = bytecodePatch(
             "ru.sberbankmobile" -> Triple("17.15.0", "2026062517", listOf(sberInterfaceDetector))
             else -> throw PatchException("Unsupported app VPN interface profile")
         }
-        require(packageMetadata.versionName == version && packageMetadata.versionCode == code) {
-            "Unsupported version for app VPN interface profile"
+        if (packageMetadata.versionName != version || packageMetadata.versionCode != code) {
+            throw PatchException("Unsupported version for app VPN interface profile")
         }
         // Validate every method, including the static tunnel list, before any mutation.
         val prepared = specs.map { spec ->

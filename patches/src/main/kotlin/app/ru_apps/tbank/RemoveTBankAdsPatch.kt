@@ -183,12 +183,19 @@ private val removeTBankAdResourcesPatch = resourcePatch {
                 return@forEach
             }
             document(path).use { document ->
+                val ensureAppNamespace = {
+                    val root = document.documentElement
+                    if (!root.hasAttribute("xmlns:app")) {
+                        root.setAttribute("xmlns:app", "http://schemas.android.com/apk/res-auto")
+                    }
+                }
                 document.documentElement.walk()
                     .filter { it.getAttribute("android:id") in storyViewIds }
                     .forEach { view ->
                         patchedStoryViewIds += view.getAttribute("android:id")
                         view.hideView()
                         if (view.getAttribute("android:id") == ACCOUNT_LIST_STORIES_WRAPPER_ID) {
+                            ensureAppNamespace()
                             view.markInvisibleViewState()
                         }
                         hiddenStoryViews++
@@ -198,6 +205,7 @@ private val removeTBankAdResourcesPatch = resourcePatch {
                     .filter { it.getAttribute("android:id") in storyAppBarIds }
                     .forEach { view ->
                         patchedStoryAppBarIds += view.getAttribute("android:id")
+                        ensureAppNamespace()
                         view.setAttribute("app:scabw_shadow_height", "0dp")
                         collapsedStoryAppBars++
                     }
@@ -284,26 +292,30 @@ val removeTBankAdsPatch = bytecodePatch(
             classDef.methods.forEach { method ->
                 if (method.instructionsOrNull == null) return@forEach
 
-                when (method.name) {
-                    "getId" -> {
+                when {
+                    method.name == "getId" &&
+                        method.parameterTypes.isEmpty() &&
+                        method.returnType == "Ljava/lang/String;" -> {
                         method.addInstructions(
                             0,
                             """
                                 const-string p0, "morphe/disabled/tbank/main/spheres"
                                 return-object p0
-                            """,
+                            """.trimIndent(),
                         )
                         disabledFeatureToggles++
                         patchedFeatureToggleIdClasses += classDef.type
                     }
 
-                    "getDefaultValue" -> {
+                    method.name == "getDefaultValue" &&
+                        method.parameterTypes.isEmpty() &&
+                        method.returnType in setOf("Ljava/lang/Boolean;", "Ljava/lang/Object;") -> {
                         method.addInstructions(
                             0,
                             """
                                 sget-object p0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
                                 return-object p0
-                            """,
+                            """.trimIndent(),
                         )
                         patchedFeatureToggleDefaultClasses += classDef.type
                     }

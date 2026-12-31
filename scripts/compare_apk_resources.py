@@ -11,8 +11,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import zipfile
+from pathlib import Path
 
 
 def _pool_length(buffer: bytes, offset: int, width: int) -> tuple[int, int]:

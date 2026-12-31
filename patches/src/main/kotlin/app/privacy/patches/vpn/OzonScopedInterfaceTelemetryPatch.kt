@@ -118,8 +118,8 @@ val maskOzonScopedInterfaceTelemetryPatch = bytecodePatch(
             "ru.ozon.fintech.finance" -> "16030356" to ozonBankScoped1945
             else -> throw PatchException("Unsupported Ozon scoped telemetry package")
         }
-        require(packageMetadata.versionName == "19.45.0" && packageMetadata.versionCode == versionCode) {
-            "Unsupported Ozon scoped telemetry version"
+        if (packageMetadata.versionName != "19.45.0" || packageMetadata.versionCode != versionCode) {
+            throw PatchException("Unsupported Ozon scoped telemetry version")
         }
         val classDef = classDefByOrNull(spec.descriptor.substringBefore("->"))
             ?: throw PatchException("Ozon header class is missing")

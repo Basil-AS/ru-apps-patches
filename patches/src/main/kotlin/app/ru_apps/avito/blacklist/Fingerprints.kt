@@ -23,6 +23,7 @@ private const val EXTENDED_PROFILE = "Lcom/avito/android/remote/model/ExtendedPr
  */
 object SellerProfileConverterFingerprint : Fingerprint(
     definingClass = "Lcom/avito/android/extended_profile/converter/",
+    isStatic = false,
     parameters = listOf(STRING, STRING, EXTENDED_PROFILE),
     // Only the concrete converter implementation — not an abstract declaration with
     // the same signature (which has no body to patch).
@@ -40,6 +41,7 @@ object SellerProfileConverterFingerprint : Fingerprint(
  */
 object AdvertDetailsToolbarMenuFingerprint : Fingerprint(
     definingClass = "Lcom/avito/android/advert/",
+    isStatic = false,
     returnType = "V",
     parameters = listOf(
         ADVERT_DETAILS_STYLE,
@@ -78,6 +80,7 @@ object AdvertDetailsToolbarMenuFingerprint : Fingerprint(
  */
 object SerpElementsConverterFingerprint : Fingerprint(
     definingClass = "Lcom/avito/android/serp/adapter/",
+    isStatic = false,
     returnType = "Ljava/util/ArrayList;",
     // Variable-arity shape (param count differs across releases), so the parameter
     // constraints stay here rather than in the fixed-arity `parameters` field.
@@ -103,6 +106,7 @@ object SerpElementsConverterFingerprint : Fingerprint(
  */
 object BeduinLazyAdapterSubmitListFingerprint : Fingerprint(
     definingClass = "Lcom/avito/beduin/v2/component/common/lazy/",
+    isStatic = false,
     name = "submitList",
     returnType = "V",
     parameters = listOf(LIST, "Ljava/lang/Runnable;"),

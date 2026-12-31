@@ -7,7 +7,6 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-
 START = r"<!-- PATCHES_START(?:\s+EXPANDED)?\s*-->"
 END = "<!-- PATCHES_END -->"
 
@@ -25,6 +24,15 @@ def identity(patch: dict) -> str:
     return f"{scope}:{slug}"
 
 
+def format_version_codes(codes: dict | None) -> str:
+    if not codes:
+        return ""
+    unique = {str(code) for code in codes.values()}
+    if len(unique) == 1:
+        return f"versionCode: {next(iter(unique))}"
+    return ", ".join(f"{abi}: {code}" for abi, code in sorted(codes.items()))
+
+
 def compatibility(entry: dict | None) -> str:
     if entry is None:
         return "Без ограничений в декларации; фактическая применимость не подтверждена"
@@ -34,9 +42,8 @@ def compatibility(entry: dict | None) -> str:
     rows = []
     for target in targets:
         version = target.get("version") or "Версия не ограничена"
-        codes = target.get("versionCodes") or {}
-        values = ", ".join(f"{abi}: {code}" for abi, code in sorted(codes.items()))
-        details = f" `{version}`"
+        values = format_version_codes(target.get("versionCodes"))
+        details = f"`{version}`"
         if values:
             details += f" ({values})"
         if target.get("isExperimental"):
@@ -47,7 +54,7 @@ def compatibility(entry: dict | None) -> str:
     return "<br>".join(cell(row) for row in rows)
 
 
-def render(data: dict, repository: str, branch: str) -> str:
+def render(data: dict, repository: str, branch: str, *, status_link: str = "docs/ru/beta-status.md") -> str:
     patches = data["patches"]
     ids = [identity(patch) for patch in patches]
     if len(set(ids)) != len(ids):
@@ -64,14 +71,19 @@ def render(data: dict, repository: str, branch: str) -> str:
     lines = [
         f"**Bundle `{cell(data['version'])}` — beta.** {len(patches)} определений патчей; "
         f"{memberships} строк применения по пакетам. Это не число проверенных APK.",
-        "", "Версии ниже — ограничения выбора патча. Они не подтверждают установку, запуск или отсутствие рекламы.",
-        "Результаты реальных проверок: [статус beta](docs/ru/beta-status.md).", "",
+        "",
+        "Версии ниже — ограничения выбора патча. Они не подтверждают установку, запуск или отсутствие рекламы.",
+        f"Результаты реальных проверок: [статус beta]({status_link}).",
+        "",
     ]
     for package in sorted(groups, key=lambda p: (p == "universal", names[p].lower())):
         rows = groups[package]
-        lines += [f"<details>\n<summary>{cell(names[package])} — {cell(package)} ({len(rows)})</summary>", "",
-                  "| Патч / ID | Включён по умолчанию | Декларированные версии и versionCode | Назначение |",
-                  "|---|---|---|---|"]
+        lines += [
+            f"<details>\n<summary>{cell(names[package])} — {cell(package)} ({len(rows)})</summary>",
+            "",
+            "| Патч / ID | Включён по умолчанию | Декларированные версии и versionCode | Назначение |",
+            "|---|---|---|---|",
+        ]
         for patch, entry in sorted(rows, key=lambda row: identity(row[0])):
             lines.append(
                 f"| **{cell(patch['name'])}**<br>`{cell(identity(patch))}` "
@@ -82,13 +94,23 @@ def render(data: dict, repository: str, branch: str) -> str:
     return "\n".join(lines).rstrip()
 
 
-def generate(data: dict, readme: str, repository: str, branch: str) -> str:
+def generate(
+    data: dict,
+    readme: str,
+    repository: str,
+    branch: str,
+    *,
+    status_link: str = "docs/ru/beta-status.md",
+) -> str:
     if not re.search(START, readme) or END not in readme:
         raise ValueError("README patch section markers are missing")
-    generated = render(data, repository, branch)
-    return re.sub(rf"{START}.*?{re.escape(END)}",
-                  lambda _: "<!-- PATCHES_START -->\n" + generated + "\n" + END,
-                  readme, flags=re.DOTALL)
+    generated = render(data, repository, branch, status_link=status_link)
+    return re.sub(
+        rf"{START}.*?{re.escape(END)}",
+        lambda _: "<!-- PATCHES_START -->\n" + generated + "\n" + END,
+        readme,
+        flags=re.DOTALL,
+    )
 
 
 def main() -> None:
@@ -96,14 +118,24 @@ def main() -> None:
     parser.add_argument("repository")
     parser.add_argument("branch")
     parser.add_argument("patch_list", nargs="?", type=Path, default=Path("patches-list.json"))
-    parser.add_argument("readme", nargs="?", type=Path, default=Path("README.md"))
+    parser.add_argument("target", nargs="?", type=Path, default=Path("docs/ru/patches-catalog.md"))
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repository):
         parser.error("Repository must be owner/name")
+    target_parts = args.target.as_posix().split("/")
+    status_link = "beta-status.md" if target_parts[-3:-1] == ["docs", "ru"] else "docs/ru/beta-status.md"
     data = json.loads(args.patch_list.read_text(encoding="utf-8"))
-    args.readme.write_text(generate(data, args.readme.read_text(encoding="utf-8"),
-                                   args.repository, args.branch), encoding="utf-8")
-    print(f"Rendered {len(data['patches'])} patch definitions with per-patch compatibility")
+    args.target.write_text(
+        generate(
+            data,
+            args.target.read_text(encoding="utf-8"),
+            args.repository,
+            args.branch,
+            status_link=status_link,
+        ),
+        encoding="utf-8",
+    )
+    print(f"Rendered {len(data['patches'])} patch definitions into {args.target}")
 
 
 if __name__ == "__main__":

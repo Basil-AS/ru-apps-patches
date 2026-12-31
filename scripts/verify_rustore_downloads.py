@@ -12,7 +12,6 @@ import sys
 import zipfile
 from pathlib import Path
 
-
 REQUIRED_COLUMNS = {
     "package",
     "app_name",
@@ -222,7 +221,7 @@ def verify_download(row: dict[str, str], downloads_root: Path, *,
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--matrix", type=Path, default=Path("research/ru_apps_expansion.tsv"))
+    parser.add_argument("--matrix", type=Path, default=Path("scripts/profiles/ru_apps_expansion.tsv"))
     parser.add_argument("--downloads", type=Path, default=Path("/tmp/rustore-downloads"))
     parser.add_argument("--strict", action="store_true", help="fail for pending/unavailable rows")
     parser.add_argument("--aapt2", help="path to Android SDK aapt2 (required for manifest verification)")

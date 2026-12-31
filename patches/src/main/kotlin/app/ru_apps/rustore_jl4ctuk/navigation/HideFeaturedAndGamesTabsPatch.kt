@@ -42,17 +42,6 @@ internal fun hideFeaturedAndGamesTabs() {
     require(tabKindRegister != null) {
         "NavigationTabKind loop cast has an unexpected format"
     }
-    val scratchRegister =
-        (tabsFactoryInstructions[tabKindCastIndex + 1] as? TwoRegisterInstruction)
-            ?.registerA
-    require(
-        scratchRegister != null &&
-            scratchRegister != tabKindRegister &&
-            tabKindRegister <= 15 &&
-            scratchRegister <= 15,
-    ) {
-        "Could not find a safe navigation-tab scratch register"
-    }
 
     val iteratorCalls = tabsFactoryInstructions.withIndex().filter { (index, instruction) ->
         val method =
@@ -71,11 +60,11 @@ internal fun hideFeaturedAndGamesTabs() {
     tabsFactoryMethod.addInstructionsWithLabels(
         tabKindCastIndex + 1,
         """
-            sget-object v$scratchRegister, $NAVIGATION_TAB_KIND->INTERESTING:$NAVIGATION_TAB_KIND
-            if-eq v$tabKindRegister, v$scratchRegister, :next_navigation_tab
-            sget-object v$scratchRegister, $NAVIGATION_TAB_KIND->GAMES:$NAVIGATION_TAB_KIND
-            if-eq v$tabKindRegister, v$scratchRegister, :next_navigation_tab
-        """,
+            sget-object t0, $NAVIGATION_TAB_KIND->INTERESTING:$NAVIGATION_TAB_KIND
+            if-eq v$tabKindRegister, t0, :next_navigation_tab
+            sget-object t0, $NAVIGATION_TAB_KIND->GAMES:$NAVIGATION_TAB_KIND
+            if-eq v$tabKindRegister, t0, :next_navigation_tab
+        """.trimIndent(),
         ExternalLabel(
             "next_navigation_tab",
             iteratorCalls.single().value,

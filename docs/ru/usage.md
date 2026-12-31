@@ -27,14 +27,14 @@ https://raw.githubusercontent.com/Basil-AS/ru-apps-patches/dev/patches-bundle.js
 В метаданных beta.1/beta.2 обнаружена ошибка проекта: `created_at` заканчивался на `Z`,
 а Java-парсер Morphe ожидает UTC-дату без суффикса часового пояса. Ошибка чтения `dev`
 могла приводить к возврату доступного `main` с версией 1.4.0 даже при включённом prerelease.
-В генераторе beta.3 исправлен формат; добавлена проверка настоящим `LocalDateTime.parse`.
-[Воспроизведение и доказательства](../../research/2026-12-02/morphe-beta-feed.md).
+В генераторе исправлен формат; добавлена проверка настоящим `LocalDateTime.parse`.
+Историческое воспроизведение сохранено в теге `v1.5.0-beta.3` — см. [`research/README.md`](../../research/README.md).
 
-После публикации beta.3 обновите источник. Если удалённый каталог недоступен, скачайте
-**`patches-1.5.0-beta.3.mpp`** из [релиза](https://github.com/Basil-AS/ru-apps-patches/releases/tag/v1.5.0-beta.3)
+После публикации обновите источник. Если удалённый каталог недоступен, скачайте
+**`patches-<version>.mpp`** из [Releases](https://github.com/Basil-AS/ru-apps-patches/releases)
 и добавьте его через **Sources → + → Local**. Для локального источника обновления импортируются
 вручную кнопкой Update; `.mpp` — набор патчей, не APK приложения. Контрольная сумма находится
-в `SHA256SUMS` того же релиза.
+в `SHA256SUMS.txt` того же релиза.
 
 ## Получить и проверить APK
 

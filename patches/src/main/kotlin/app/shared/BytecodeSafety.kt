@@ -33,13 +33,36 @@ internal fun Instruction.writesToRegister(register: Int): Boolean =
         (registerA == register || (opcode.setsWideRegister() && registerA + 1 == register))
 
 /**
+ * Resolve only an unmodified literal in the same straight-line basic block,
+ * also treating exception handler entry points as control-flow barriers.
+ */
+internal fun Method.constantStringBefore(index: Int, register: Int, window: Int = 16): String? {
+    val code = implementation ?: return null
+    val instructions = code.instructions.toList()
+    val addresses = IntArray(instructions.size + 1)
+    instructions.indices.forEach { addresses[it + 1] = addresses[it] + instructions[it].codeUnits }
+    val handlerTargets = mutableSetOf<Int>()
+    code.tryBlocks.forEach { block ->
+        block.exceptionHandlers.forEach { handler ->
+            handlerTargets += handler.handlerCodeAddress
+        }
+    }
+    return instructions.constantStringBefore(index, register, window, handlerTargets)
+}
+
+/**
  * Resolve only an unmodified literal in the same straight-line basic block.
  * Unknown values are not proof that a call reads a particular system setting.
  */
-internal fun List<Instruction>.constantStringBefore(index: Int, register: Int, window: Int = 16): String? {
+internal fun List<Instruction>.constantStringBefore(
+    index: Int,
+    register: Int,
+    window: Int = 16,
+    extraTargets: Set<Int> = emptySet(),
+): String? {
     val addresses = IntArray(size + 1)
     indices.forEach { addresses[it + 1] = addresses[it] + this[it].codeUnits }
-    val incomingTargets = mutableSetOf<Int>()
+    val incomingTargets = extraTargets.toMutableSet()
     forEachIndexed { at, instruction ->
         if (instruction is OffsetInstruction) {
             val target = addresses[at] + instruction.codeOffset

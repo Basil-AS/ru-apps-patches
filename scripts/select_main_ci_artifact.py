@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Select one immutable successful main CI artifact for an exact release commit."""
+"""Select the latest successful main CI artifact for an exact release commit."""
+
+from __future__ import annotations
 
 import argparse
 import json
@@ -9,28 +11,35 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlencode
 
-
 WORKFLOW = "ci.yml"
 
 
 def select_run(runs: list[dict], source_sha: str) -> dict:
     if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
         raise ValueError("SOURCE_SHA must be a full commit SHA")
-    candidates = [run for run in runs if
-                  run.get("head_sha") == source_sha
-                  and run.get("head_branch") == "main"
-                  and run.get("event") == "push"
-                  and run.get("status") == "completed"
-                  and run.get("conclusion") == "success"]
-    if len(candidates) != 1:
-        raise ValueError(f"Expected exactly one successful main push CI for {source_sha}; found {len(candidates)}")
+    candidates = [
+        run for run in runs
+        if run.get("head_sha") == source_sha
+        and run.get("head_branch") == "main"
+        and run.get("event") == "push"
+        and run.get("status") == "completed"
+        and run.get("conclusion") == "success"
+    ]
+    if not candidates:
+        raise ValueError(f"No successful main push CI run found for {source_sha}")
+    candidates.sort(
+        key=lambda run: (int(run.get("run_number") or 0), int(run.get("id") or 0)),
+        reverse=True,
+    )
     return candidates[0]
 
 
 def select_artifact(artifacts: list[dict], source_sha: str, run_id: int) -> dict:
     expected = f"patch-bundle-{source_sha}"
-    candidates = [artifact for artifact in artifacts if
-                  artifact.get("name") == expected and not artifact.get("expired", True)]
+    candidates = [
+        artifact for artifact in artifacts
+        if artifact.get("name") == expected and not artifact.get("expired", True)
+    ]
     if len(candidates) != 1:
         raise ValueError(f"Expected exactly one unexpired {expected} artifact; found {len(candidates)}")
     artifact = candidates[0]
@@ -42,23 +51,23 @@ def select_artifact(artifacts: list[dict], source_sha: str, run_id: int) -> dict
     return artifact
 
 
-def api_pages(path: str) -> list[dict]:
-    result = subprocess.run(["gh", "api", "--paginate", "--slurp", path],
-                            text=True, capture_output=True, check=True)
-    pages = json.loads(result.stdout)
-    if not isinstance(pages, list):
-        raise ValueError("Unexpected paginated GitHub API response")
-    return pages
+def api_json(path: str) -> dict:
+    result = subprocess.run(["gh", "api", path], text=True, capture_output=True, check=True)
+    data = json.loads(result.stdout)
+    if not isinstance(data, dict):
+        raise ValueError("Unexpected GitHub API response")
+    return data
 
 
 def select(repository: str, source_sha: str) -> tuple[dict, dict]:
-    # Filtered run indexes can omit a fresh successful run. Paginate this
-    # workflow's complete history and enforce all source constraints locally.
-    pages = api_pages(f"repos/{repository}/actions/workflows/{WORKFLOW}/runs?per_page=100")
-    run = select_run([run for page in pages for run in page.get("workflow_runs", [])], source_sha)
-    query = urlencode({"name": f"patch-bundle-{source_sha}", "per_page": 100})
-    pages = api_pages(f"repos/{repository}/actions/runs/{run['id']}/artifacts?{query}")
-    artifact = select_artifact([item for page in pages for item in page.get("artifacts", [])], source_sha, run["id"])
+    if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
+        raise ValueError("SOURCE_SHA must be a full commit SHA")
+    runs_query = urlencode({"head_sha": source_sha, "per_page": 100})
+    runs_data = api_json(f"repos/{repository}/actions/workflows/{WORKFLOW}/runs?{runs_query}")
+    run = select_run(runs_data.get("workflow_runs", []), source_sha)
+    artifact_query = urlencode({"name": f"patch-bundle-{source_sha}", "per_page": 100})
+    artifact_data = api_json(f"repos/{repository}/actions/runs/{run['id']}/artifacts?{artifact_query}")
+    artifact = select_artifact(artifact_data.get("artifacts", []), source_sha, run["id"])
     return run, artifact
 
 
@@ -74,7 +83,7 @@ def main() -> None:
     if target := os.environ.get("GITHUB_OUTPUT"):
         with Path(target).open("a", encoding="utf-8") as stream:
             stream.write(output)
-    print(f"Using successful main CI run {run['id']}, immutable artifact {artifact['id']}, source {args.source_sha}; no rebuild")
+    print(f"Using successful main CI run {run['id']}, artifact {artifact['id']}, source {args.source_sha}")
 
 
 if __name__ == "__main__":

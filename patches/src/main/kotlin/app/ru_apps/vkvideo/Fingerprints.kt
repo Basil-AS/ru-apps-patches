@@ -200,28 +200,6 @@ internal object ClipServerFeedMapperFingerprint : Fingerprint(
     }
 )
 
-// VK Video 1.164 also maps the same response inside a shared synthetic
-// Function1 callback. The stable DTO calls identify that path without relying
-// on its R8-renamed class or switch discriminator.
-internal object ClipAlternateServerFeedMapperFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    name = "invoke",
-    returnType = "Ljava/lang/Object;",
-    parameters = listOf("Ljava/lang/Object;"),
-    filters = listOf(
-        methodCall(
-            definingClass = "Lcom/vk/api/generated/shortVideo/dto/ShortVideoGetRecomResponseDto;",
-            parameters = emptyList(),
-            returnType = "Lcom/vk/api/generated/shortVideo/dto/ShortVideoRecomFeedDto;"
-        ),
-        methodCall(
-            definingClass = "Lcom/vk/api/generated/shortVideo/dto/ShortVideoRecomFeedDto;",
-            parameters = emptyList(),
-            returnType = "Ljava/util/List;"
-        )
-    )
-)
-
 internal object ClipServerFeedConstructorFingerprint : Fingerprint(
     definingClass = "Lcom/vk/api/generated/shortVideo/dto/ShortVideoRecomFeedDto;",
     name = "<init>",
@@ -249,18 +227,6 @@ internal object ClipSdkAdVideoMapperFingerprint : Fingerprint(
     parameters = listOf(
         "Lcom/vk/clips/sdk/shared/api/deps/video/SdkVideoFile;",
         "Lcom/vk/clips/sdk/shared/api/routing/models/ClipFeedCacheInfo;"
-    )
-)
-
-internal object ClipSdkAdVideoDefaultMapperFingerprint : Fingerprint(
-    classFingerprint = ClipSdkAdVideoMapperFingerprint,
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
-    returnType = "Lcom/vk/clips/sdk/shared/feed/model/FeedItem\$d;",
-    parameters = listOf(
-        "L",
-        "Lcom/vk/clips/sdk/shared/api/deps/video/SdkVideoFile;",
-        "L",
-        "I"
     )
 )
 
@@ -362,29 +328,6 @@ internal object VideoGetAdsResponseConstructorFingerprint : Fingerprint(
         "Lcom/vk/api/generated/video/dto/VideoVideoAdsSportDto;",
         "Lcom/vk/api/generated/video/dto/VideoVideoAdsMobileDto;",
         "Lcom/vk/api/generated/video/dto/VideoVideoAdsBannersDto;"
-    )
-)
-
-// Primary Clips SDK list converter. Unlike the StaticAds/MarketAds converter
-// above, this path receives ordinary-looking SdkVideoFile entries whose
-// embedded SdkVideoAdInfo/ORD payload marks them as full-screen ads.
-internal object ClipSdkVideoListMapperFingerprint : Fingerprint(
-    classFingerprint = ClipSdkAdVideoMapperFingerprint,
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "Ljava/util/ArrayList;",
-    parameters = listOf(
-        "Ljava/util/List;",
-        "Lcom/vk/clips/sdk/shared/api/routing/models/ClipFeedCacheInfo;"
-    ),
-    filters = listOf(
-        methodCall(
-            definingClass = "this",
-            parameters = listOf(
-                "Lcom/vk/clips/sdk/shared/api/deps/video/SdkVideoFile;",
-                "Lcom/vk/clips/sdk/shared/api/routing/models/ClipFeedCacheInfo;"
-            ),
-            returnType = "Lcom/vk/clips/sdk/shared/feed/model/FeedItem\$d;"
-        )
     )
 )
 

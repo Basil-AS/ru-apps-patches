@@ -42,7 +42,7 @@ import java.util.List;
 @SuppressWarnings("unused")
 public final class ProfessionalSellerFilter {
 
-    private static final String PREFS_NAME = "avito_morphe_settings";
+    private static final String PREFS_NAME = "avito_seller_filter";
     private static final String KEY_MAX_REVIEWS = "professional_seller_max_reviews";
     private static final String KEY_TINT_MATCHES = "professional_seller_tint_matches";
     private static final String ROW_TAG = "morphe_professional_seller_filter";
@@ -50,8 +50,11 @@ public final class ProfessionalSellerFilter {
     private static final int SELLER_ITEM_OBSERVER_TAG = 0x6d6f7254;
     private static final int TINT_DRAWABLE_TAG = 0x6d6f7255;
     private static final int TINT_BOUND_ITEM_TAG = 0x6d6f7256;
+    private static final int TINT_LAYOUT_LISTENER_TAG = 0x6d6f7257;
     private static final int MATCH_TINT_COLOR = 0x70000000;
     private static final int MAX_THRESHOLD = 999999999;
+
+    private static volatile SharedPreferences cachedPrefs;
 
     private ProfessionalSellerFilter() {
     }
@@ -212,7 +215,14 @@ public final class ProfessionalSellerFilter {
             Object tagged = root.getTag(TINT_DRAWABLE_TAG);
             ColorDrawable overlay = tagged instanceof ColorDrawable
                     ? (ColorDrawable) tagged : null;
+            Object taggedListener = root.getTag(TINT_LAYOUT_LISTENER_TAG);
+            View.OnLayoutChangeListener layoutListener = taggedListener instanceof View.OnLayoutChangeListener
+                    ? (View.OnLayoutChangeListener) taggedListener : null;
             if (!tinted) {
+                if (layoutListener != null) {
+                    root.removeOnLayoutChangeListener(layoutListener);
+                    root.setTag(TINT_LAYOUT_LISTENER_TAG, null);
+                }
                 if (overlay != null) {
                     root.getOverlay().remove(overlay);
                     root.setTag(TINT_DRAWABLE_TAG, null);
@@ -224,7 +234,19 @@ public final class ProfessionalSellerFilter {
                 root.setTag(TINT_DRAWABLE_TAG, overlay);
                 root.getOverlay().add(overlay);
             }
-            overlay.setBounds(0, 0, Math.max(0, root.getWidth()), Math.max(0, root.getHeight()));
+            final ColorDrawable activeOverlay = overlay;
+            if (layoutListener == null) {
+                layoutListener = new View.OnLayoutChangeListener() {
+                    @Override
+                    public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                                               int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                        activeOverlay.setBounds(0, 0, Math.max(0, right - left), Math.max(0, bottom - top));
+                    }
+                };
+                root.setTag(TINT_LAYOUT_LISTENER_TAG, layoutListener);
+                root.addOnLayoutChangeListener(layoutListener);
+            }
+            activeOverlay.setBounds(0, 0, Math.max(0, root.getWidth()), Math.max(0, root.getHeight()));
             root.invalidate();
         } catch (Throwable ignored) {
         }
@@ -264,13 +286,29 @@ public final class ProfessionalSellerFilter {
                 return;
             }
             decor.setTag(HOST_OBSERVER_TAG, Boolean.TRUE);
-            decor.getViewTreeObserver().addOnGlobalLayoutListener(
+            final ViewTreeObserver.OnGlobalLayoutListener listener =
                     new ViewTreeObserver.OnGlobalLayoutListener() {
                         @Override
                         public void onGlobalLayout() {
                             attachToEmbeddedFilters(activity);
                         }
-                    });
+                    };
+            decor.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+            decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    v.removeOnAttachStateChangeListener(this);
+                    v.setTag(HOST_OBSERVER_TAG, null);
+                    ViewTreeObserver observer = v.getViewTreeObserver();
+                    if (observer.isAlive()) {
+                        observer.removeOnGlobalLayoutListener(listener);
+                    }
+                }
+            });
             decor.post(new Runnable() {
                 @Override
                 public void run() {
@@ -334,13 +372,29 @@ public final class ProfessionalSellerFilter {
             return;
         }
         recycler.setTag(SELLER_ITEM_OBSERVER_TAG, Boolean.TRUE);
-        recycler.getViewTreeObserver().addOnGlobalLayoutListener(
+        final ViewTreeObserver.OnGlobalLayoutListener listener =
                 new ViewTreeObserver.OnGlobalLayoutListener() {
                     @Override
                     public void onGlobalLayout() {
                         attachToVisibleSellerItem(activity, recycler);
                     }
-                });
+                };
+        recycler.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+        recycler.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                v.removeOnAttachStateChangeListener(this);
+                v.setTag(SELLER_ITEM_OBSERVER_TAG, null);
+                ViewTreeObserver observer = v.getViewTreeObserver();
+                if (observer.isAlive()) {
+                    observer.removeOnGlobalLayoutListener(listener);
+                }
+            }
+        });
         attachToVisibleSellerItem(activity, recycler);
     }
 
@@ -568,27 +622,10 @@ public final class ProfessionalSellerFilter {
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setHint("Не ограничено");
         input.setContentDescription("Максимальное количество отзывов у продавца");
-        restoreThresholdText(input, 0L);
-        restoreThresholdText(input, 200L);
-        restoreThresholdText(input, 1000L);
-        final boolean[] userEditing = {false};
-        input.setOnTouchListener(new View.OnTouchListener() {
-            @Override
-            public boolean onTouch(View view, MotionEvent event) {
-                if (event != null && event.getAction() == MotionEvent.ACTION_DOWN) {
-                    userEditing[0] = true;
-                }
-                return false;
-            }
-        });
-        input.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override
-            public void onFocusChange(View view, boolean hasFocus) {
-                if (!hasFocus) {
-                    userEditing[0] = false;
-                }
-            }
-        });
+        final boolean[] updatingField = {false};
+        restoreThresholdText(input, 0L, updatingField);
+        restoreThresholdText(input, 200L, updatingField);
+        restoreThresholdText(input, 1000L, updatingField);
         input.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(
@@ -602,9 +639,7 @@ public final class ProfessionalSellerFilter {
 
             @Override
             public void afterTextChanged(Editable text) {
-                // Avito's reusable input holder focuses and clears itself while
-                // attaching. Only a touch-started edit is intentional.
-                if (!userEditing[0]) {
+                if (updatingField[0]) {
                     return;
                 }
                 String value = text == null ? "" : text.toString().trim();
@@ -624,7 +659,11 @@ public final class ProfessionalSellerFilter {
         });
     }
 
-    private static void restoreThresholdText(final EditText input, long delayMillis) {
+    private static void restoreThresholdText(
+            final EditText input,
+            long delayMillis,
+            final boolean[] updatingField
+    ) {
         input.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -637,10 +676,15 @@ public final class ProfessionalSellerFilter {
                 }
                 String value = String.valueOf(current);
                 if (!value.contentEquals(input.getText())) {
-                    input.setText(value);
-                }
-                if (input.length() > 0) {
-                    input.setSelection(input.length());
+                    updatingField[0] = true;
+                    try {
+                        input.setText(value);
+                        if (input.length() > 0) {
+                            input.setSelection(input.length());
+                        }
+                    } finally {
+                        updatingField[0] = false;
+                    }
                 }
             }
         }, delayMillis);
@@ -847,22 +891,7 @@ public final class ProfessionalSellerFilter {
      * rating score itself for a review count.
      */
     private static int parseReviewCount(String text) {
-        if (text == null || text.isEmpty()) {
-            return -1;
-        }
-        long value = 0;
-        boolean found = false;
-        for (int i = 0; i < text.length(); i++) {
-            int digit = Character.digit(text.charAt(i), 10);
-            if (digit >= 0) {
-                found = true;
-                value = value * 10L + digit;
-                if (value > Integer.MAX_VALUE) {
-                    return Integer.MAX_VALUE;
-                }
-            }
-        }
-        return found ? (int) value : -1;
+        return ReviewCountParser.parseReviewCount(text);
     }
 
     private static Object call(Object target, String methodName) {
@@ -934,13 +963,20 @@ public final class ProfessionalSellerFilter {
 
     @SuppressLint("PrivateApi")
     private static SharedPreferences preferences() {
+        SharedPreferences existing = cachedPrefs;
+        if (existing != null) {
+            return existing;
+        }
         try {
             Object application = Class.forName("android.app.ActivityThread")
                     .getMethod("currentApplication")
                     .invoke(null);
             if (application instanceof Context) {
-                return ((Context) application).getSharedPreferences(
-                        PREFS_NAME, Context.MODE_PRIVATE);
+                SharedPreferences resolved = ((Context) application)
+                        .getApplicationContext()
+                        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                cachedPrefs = resolved;
+                return resolved;
             }
         } catch (Throwable ignored) {
         }

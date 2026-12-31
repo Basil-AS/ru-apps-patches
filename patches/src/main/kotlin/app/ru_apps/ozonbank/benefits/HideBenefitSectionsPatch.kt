@@ -136,9 +136,9 @@ val hideOzonBankBenefitSectionsPatch = bytecodePatch(
             FintechWebViewPageFinishedFingerprint.method.addInstructions(
                 0,
                 """
-                    const-string/jumbo v0, "$script"
-                    const/4 v1, 0x0
-                    invoke-virtual {p1, v0, v1}, Landroid/webkit/WebView;->evaluateJavascript(Ljava/lang/String;Landroid/webkit/ValueCallback;)V
+                    const-string/jumbo t0, "$script"
+                    const/4 t1, 0x0
+                    invoke-virtual {p1, t0, t1}, Landroid/webkit/WebView;->evaluateJavascript(Ljava/lang/String;Landroid/webkit/ValueCallback;)V
                 """.trimIndent(),
             )
         }

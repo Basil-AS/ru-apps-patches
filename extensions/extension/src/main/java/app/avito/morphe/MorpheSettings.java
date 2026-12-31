@@ -44,7 +44,8 @@ public final class MorpheSettings {
     private static final java.util.Set<Class<?>> NO_RESERVED_ACCESSOR =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    private static Context appContext;
+    private static final int SETTINGS_ROW_TAG = 0x6D6F0010;
+    private static volatile Context appContext;
 
     private MorpheSettings() {
     }
@@ -101,9 +102,9 @@ public final class MorpheSettings {
 
     /**
      * Cold-restarts the app to apply settings that only take effect at startup.
-     * Schedules a relaunch of the launcher activity via AlarmManager (so it fires
-     * after this process dies — more reliable than start-then-exit) and kills the
-     * process.
+     * Launches the launcher activity directly (avoiding Android 12+ background
+     * activity launch restrictions on AlarmManager PendingIntents) and ends the
+     * current process.
      */
     public static void restart(Context ctx) {
         try {
@@ -111,23 +112,18 @@ public final class MorpheSettings {
                 ctx = context();
             }
             if (ctx != null) {
+                SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                sp.edit().commit();
                 Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
                 if (launch != null) {
                     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    int flags = android.app.PendingIntent.FLAG_CANCEL_CURRENT
-                            | android.app.PendingIntent.FLAG_IMMUTABLE;
-                    android.app.PendingIntent pending =
-                            android.app.PendingIntent.getActivity(ctx, 0, launch, flags);
-                    android.app.AlarmManager am =
-                            (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-                    if (am != null && pending != null) {
-                        am.set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 250, pending);
-                    }
+                    ctx.startActivity(launch);
                 }
             }
         } catch (Throwable ignored) {
         }
-        Runtime.getRuntime().exit(0);
+        android.os.Process.killProcess(android.os.Process.myPid());
+        System.exit(0);
     }
 
     /**
@@ -662,10 +658,6 @@ public final class MorpheSettings {
         }
     }
 
-    public static java.util.List<?> withoutSubscriptionsTab(java.util.List<?> tabs) {
-        return withoutHiddenFavoritesTabs(tabs);
-    }
-
     public static Object withoutHiddenFavoritesTabsControlState(Object state) {
         try {
             if (state == null) {
@@ -987,14 +979,17 @@ public final class MorpheSettings {
      * feature's advert handler (long-press to block, collapse blocked tiles).
      */
     public static void onBind(Object viewHolder, Object item) {
+        android.view.View root = null;
         try {
             if (viewHolder == null || item == null) {
                 return;
             }
+            root = Blacklist.itemViewOf(viewHolder);
             if (SETTINGS_ENTRY_ID.equals(Blacklist.callString(item, "getStringId"))) {
-                wireSettingsRow(Blacklist.itemViewOf(viewHolder));
+                wireSettingsRow(root);
                 return;
             }
+            clearSettingsRow(root);
         } catch (Throwable ignored) {
         }
         updateKindnessBanner(viewHolder);
@@ -1008,38 +1003,35 @@ public final class MorpheSettings {
         if (root == null) {
             return;
         }
-        // Detect the tap with a GestureDetector fed by a non-consuming touch
-        // listener (returns false), so it works regardless of whatever click/touch
-        // handling Avito's settings binder installs (and across app versions).
-        final android.view.GestureDetector detector = new android.view.GestureDetector(
-                root.getContext(),
-                new android.view.GestureDetector.SimpleOnGestureListener() {
-                    @Override
-                    public boolean onSingleTapUp(android.view.MotionEvent e) {
-                        try {
-                            Intent intent = new Intent();
-                            intent.setClassName(root.getContext().getPackageName(), SETTINGS_ACTIVITY);
-                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                            root.getContext().startActivity(intent);
-                        } catch (Throwable ignored) {
-                        }
-                        return false;
-                    }
-                });
-        final android.view.View.OnTouchListener touch =
-                new android.view.View.OnTouchListener() {
-                    @Override
-                    public boolean onTouch(android.view.View v, android.view.MotionEvent ev) {
-                        detector.onTouchEvent(ev);
-                        return false;
-                    }
-                };
-        root.post(new Runnable() {
+        root.setTag(SETTINGS_ROW_TAG, Boolean.TRUE);
+        root.setClickable(true);
+        root.setOnClickListener(new android.view.View.OnClickListener() {
             @Override
-            public void run() {
-                Blacklist.attachTouchRecursive(root, touch);
+            public void onClick(android.view.View v) {
+                if (!Boolean.TRUE.equals(v.getTag(SETTINGS_ROW_TAG))) {
+                    return;
+                }
+                try {
+                    Intent intent = new Intent();
+                    intent.setClassName(v.getContext().getPackageName(), SETTINGS_ACTIVITY);
+                    if (!(v.getContext() instanceof android.app.Activity)) {
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    }
+                    v.getContext().startActivity(intent);
+                } catch (Throwable ignored) {
+                }
             }
         });
+    }
+
+    private static void clearSettingsRow(android.view.View root) {
+        if (root == null) {
+            return;
+        }
+        if (Boolean.TRUE.equals(root.getTag(SETTINGS_ROW_TAG))) {
+            root.setTag(SETTINGS_ROW_TAG, null);
+            root.setOnClickListener(null);
+        }
     }
 
     // ---------------------------------------------------------------------

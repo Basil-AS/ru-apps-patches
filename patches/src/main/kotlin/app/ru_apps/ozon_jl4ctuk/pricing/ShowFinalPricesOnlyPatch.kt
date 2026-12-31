@@ -78,10 +78,10 @@ val showFinalPricesOnlyPatch = bytecodePatch(
         cartTotalBindMethod.addInstructions(
             cartPageBranchIndex + 1,
             """
-                iget-object v0, p0, Lru/ozon/app/android/checkoutcomposer/total/presentation/main/TotalVH;->binding:Lru/ozon/app/android/checkout/databinding/WidgetTotalCommonBinding;
-                iget-object v0, v0, Lru/ozon/app/android/checkout/databinding/WidgetTotalCommonBinding;->pricesRv:Landroidx/recyclerview/widget/RecyclerView;
-                const/16 p2, 0x8
-                invoke-virtual {v0, p2}, Landroid/view/View;->setVisibility(I)V
+                iget-object t0, p0, Lru/ozon/app/android/checkoutcomposer/total/presentation/main/TotalVH;->binding:Lru/ozon/app/android/checkout/databinding/WidgetTotalCommonBinding;
+                iget-object t0, t0, Lru/ozon/app/android/checkout/databinding/WidgetTotalCommonBinding;->pricesRv:Landroidx/recyclerview/widget/RecyclerView;
+                const/16 t1, 0x8
+                invoke-virtual { t0, t1 }, Landroid/view/View;->setVisibility(I)V
             """.trimIndent(),
         )
     }

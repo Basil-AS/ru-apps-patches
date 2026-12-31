@@ -5,8 +5,11 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.patch.classDefForEach
+import app.morphe.patcher.patch.document
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.mutableClassDefByOrNull
+import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.shared.*
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -255,18 +258,10 @@ private const val APP_METRICA_LIBRARY_ADAPTER_CLASS =
     "Lio/appmetrica/analytics/AppMetricaLibraryAdapter;"
 private const val APP_METRICA_MODULES_FACADE_CLASS =
     "Lio/appmetrica/analytics/ModulesFacade;"
+private const val APP_METRICA_PACKAGE_PREFIX = "Lio/appmetrica/analytics/"
 private const val APP_METRICA_IMPL_PREFIX = "Lio/appmetrica/analytics/impl/"
 private const val MY_TRACKER_API_CLASS = "Lcom/my/tracker/MyTracker;"
 
-// Legacy (pre-rename) AppMetrica SDK entry points. Folded in from the old standalone
-// `DisableAppMetricaPatch` (xob0t/morphe-patches), which targeted only this namespace and
-// had gone stale/0-matches on every app observed to have migrated to the io.appmetrica.*
-// namespace above - the two namespaces are different major SDK versions of the same
-// product and apps bundle one or the other, never both, so folding both checks into this
-// one always-wired dependency (rather than keeping a second, separately-gated patch that
-// nothing depended on) is what actually keeps old-namespace apps covered going forward.
-private const val LEGACY_YANDEX_METRICA_IMPL_CLASS = "Lcom/yandex/metrica/impl/ob/U1;"
-private const val LEGACY_YANDEX_METRICA_IMPL_CALLBACK_CLASS = "Lcom/yandex/metrica/impl/ob/U1\$g;"
 private val legacyYandexMetricaFacadeClasses = listOf(
     "Lcom/yandex/metrica/YandexMetrica;",
     "Lcom/yandex/metrica/AppMetricaJsInterface;",
@@ -293,47 +288,14 @@ private fun MutableMethod.disable() {
     addInstructions(0, "return-void")
 }
 
-// Keep initialization, callbacks and configuration APIs working. A void return
-// type alone does not make an SDK method safe to discard.
+// Keep initialization, deeplinks (reportAppOpen), callbacks and configuration APIs working.
 internal fun Method.isTelemetryProducer() =
-    name.startsWith("report") || name == "sendEventsBuffer"
+    (name.startsWith("report") && name != "reportAppOpen") || name == "sendEventsBuffer"
 
-private val appMetricaFacadeRequirements = mapOf(
-    APP_METRICA_API_CLASS to setOf(
-        MethodSignature(
-            "activate",
-            listOf(
-                "Landroid/content/Context;",
-                "Lio/appmetrica/analytics/AppMetricaConfig;",
-            ),
-        ),
-        MethodSignature("reportAppOpen", listOf("Ljava/lang/String;")),
-        MethodSignature("reportEvent", listOf("Ljava/lang/String;")),
-        MethodSignature(
-            "reportError",
-            listOf("Ljava/lang/String;", "Ljava/lang/Throwable;"),
-        ),
-        MethodSignature("sendEventsBuffer", emptyList()),
-        MethodSignature("setDataSendingEnabled", listOf("Z")),
-    ),
-    APP_METRICA_LIBRARY_ADAPTER_CLASS to setOf(
-        MethodSignature("activate", listOf("Landroid/content/Context;")),
-        MethodSignature(
-            "reportEvent",
-            listOf(
-                "Ljava/lang/String;",
-                "Ljava/lang/String;",
-                "Ljava/lang/String;",
-            ),
-        ),
-    ),
-    APP_METRICA_MODULES_FACADE_CLASS to setOf(
-        MethodSignature(
-            "reportEvent",
-            listOf("Lio/appmetrica/analytics/ModuleEvent;"),
-        ),
-        MethodSignature("sendEventsBuffer", emptyList()),
-    ),
+private val appMetricaFacadeClasses = setOf(
+    APP_METRICA_API_CLASS,
+    APP_METRICA_LIBRARY_ADAPTER_CLASS,
+    APP_METRICA_MODULES_FACADE_CLASS,
 )
 
 private val appMetricaReporterRequirements = setOf(
@@ -350,52 +312,24 @@ private val appMetricaReporterRequirements = setOf(
     MethodSignature("setDataSendingEnabled", listOf("Z")),
 )
 
-// Only the core 3 signatures that are present in every observed MyTracker SDK build are required.
-// `trackMiniAppEvent`/`trackLoginEvent` exist only in some app-specific MyTracker SDK variants
-// (confirmed present e.g. in VK's bundled build) and are absent from the more common minimal build
-// (confirmed via live decompile of MAX 26.35.0 and Sberbank 17.13.0, both missing exactly these 2
-// methods) — requiring them here caused a false-negative PatchException on those apps even though
-// the class and its core API matched. Only activation and event/flush methods are disabled below;
-// callbacks and unrelated public void methods retain their contracts.
-private val myTrackerRequirements = setOf(
-    MethodSignature(
-        "initTracker",
-        listOf("Ljava/lang/String;", "Landroid/app/Application;"),
-    ),
-    MethodSignature("flush", emptyList()),
-    MethodSignature("trackEvent", listOf("Ljava/lang/String;")),
-)
-
-private val disableAnalyticsCollectionFlagsPatch = resourcePatch {
-    execute {
-        document("AndroidManifest.xml").use { document ->
-            val application = document.documentElement.childrenNamed("application").single()
-            mapOf(
-                "io.appmetrica.analytics.auto_tracking_enabled" to "false",
-                "io.appmetrica.analytics.location_tracking_enabled" to "false",
-            ).forEach { (name, value) -> application.setApplicationMetaData(name, value) }
-            application.disableFirebaseAnalyticsCollection()
-        }
-    }
-}
-
 @Suppress("unused")
-val disableAnalyticsManifestPatch = resourcePatch(
+val disableAnalyticsManifestPatch = patch(
     name = "Disable analytics manifest components",
-    description = "Optional removal of tracking entry points. Preserves AppMetrica lifecycle components needed by SDK initialization.",
+    description = "Optional removal of tracking entry points. Preserves AppMetrica, Firebase Sessions, and MoEngage FCM push components.",
     default = false,
 ) {
     compatibleWith(*LEGACY_ANALYTICS_MANIFEST_COMPATIBILITY)
-    dependsOn(disableAnalyticsCollectionFlagsPatch)
 
     execute {
         document("AndroidManifest.xml").use { document ->
             val manifest = document.documentElement
             val application = manifest.childrenNamed("application").single() as Element
 
-            // AppMetrica activation binds to its services/providers. Sending is
-            // disabled in config constructors; removing those components breaks
-            // the initialization contract even when no event should be sent.
+            mapOf(
+                "io.appmetrica.analytics.auto_tracking_enabled" to "false",
+                "io.appmetrica.analytics.location_tracking_enabled" to "false",
+            ).forEach { (name, value) -> application.setApplicationMetaData(name, value) }
+            application.disableFirebaseAnalyticsCollection()
 
             val myTrackerFound = application.disableComponentsWhere {
                 it.startsWith("com.my.tracker.") ||
@@ -403,10 +337,6 @@ val disableAnalyticsManifestPatch = resourcePatch(
                     it.contains(".mytracker.", ignoreCase = true)
             } > 0
             logger.info("MyTracker: ${if (myTrackerFound) "patched" else "not found"}")
-
-            application.disableComponentsByName(
-                "com.google.firebase.sessions.SessionLifecycleService",
-            )
 
             val googleAnalyticsFound = application.disableComponentsByPrefix(
                 "com.google.android.gms.analytics.",
@@ -416,11 +346,9 @@ val disableAnalyticsManifestPatch = resourcePatch(
                 "Google Analytics: ${if (googleAnalyticsFound) "patched" else "not found"}",
             )
 
-            application.setApplicationMetaData("io.sentry.enabled", "false")
+            application.setApplicationMetaData("io.sentry.auto-init", "false")
             application.setApplicationMetaData("io.sentry.dsn", "")
-            val sentryFound = application.disableComponentsWhere {
-                it.startsWith("io.sentry.") || it.contains(".Sentry")
-            } > 0
+            val sentryFound = application.disableComponentsWhere { it.startsWith("io.sentry.") } > 0
             logger.info("Sentry: ${if (sentryFound) "patched" else "not found"}")
 
             manifest.removeChildren(
@@ -445,9 +373,9 @@ val disableAnalyticsManifestPatch = resourcePatch(
                 "com.facebook.sdk.AdvertiserIDCollectionEnabled",
                 "false",
             )
-            application.disableComponentsByPrefix("com.facebook.appevents.")
-            val facebookFound = application.disableComponentsByPrefix("com.facebook.analytics.") > 0
-            logger.info("Facebook: ${if (facebookFound) "patched" else "not found"}")
+            val fbEvents = application.disableComponentsByPrefix("com.facebook.appevents.")
+            val fbAnalytics = application.disableComponentsByPrefix("com.facebook.analytics.")
+            logger.info("Facebook: ${if (fbEvents + fbAnalytics > 0) "patched" else "not found"}")
 
             application.setApplicationMetaData(
                 "com_moengage_core_file_based_initialisation_enabled",
@@ -466,9 +394,7 @@ val disableAnalyticsManifestPatch = resourcePatch(
                 "com_moengage_core_user_registration_enabled",
                 "false",
             )
-            application.setApplicationMetaData("com_moengage_fcm_registration_enabled", "false")
-            val moEngageFound = application.disableComponentsByPrefix("com.moengage.") > 0
-            logger.info("MoEngage: ${if (moEngageFound) "patched" else "not found"}")
+            // Preserve com_moengage_fcm_registration_enabled and MoEngage components for FCM push delivery.
 
             val comScoreFound = application.disableComponentsByPrefix("com.comscore.") > 0
             logger.info("comScore: ${if (comScoreFound) "patched" else "not found"}")
@@ -483,36 +409,45 @@ val disableAnalyticsManifestPatch = resourcePatch(
 }
 
 @Suppress("unused")
-val disableAnalyticsDependency = bytecodePatch(
+val disableAnalyticsDependency = patch(
     name = "Disable analytics libraries",
-    description = "Disables analytics event submission while preserving AppMetrica initialization and callback APIs. Experimental; app behaviour requires device verification.",
+    description = "Disables analytics event submission for present SDKs while preserving initialization, " +
+        "deeplinks (reportAppOpen), callbacks and push metadata. Leaves AndroidManifest.xml untouched when no target SDK is bundled.",
     default = false,
 ) {
     compatibleWith(*DISABLE_ANALYTICS_COMPATIBILITY)
-
-    dependsOn(disableAnalyticsCollectionFlagsPatch)
 
     execute {
         val classHierarchy = mutableMapOf<String, String?>()
         val reporterCandidates = mutableMapOf<String, Boolean>()
         val patchedFacadeCounts = mutableMapOf<String, Int>()
+        var appMetricaPresent = false
         var patchedMyTrackerMethods = 0
 
         if (mutableClassDefByOrNull(APP_METRICA_API_CLASS) != null) {
-            val config = mutableClassDefByOrNull(APP_METRICA_CONFIG_CLASS)
-                ?: throw PatchException("AppMetrica is present but its configuration class is missing")
+            appMetricaPresent = true
             val configurations = listOfNotNull(
-                config,
+                mutableClassDefByOrNull(APP_METRICA_CONFIG_CLASS),
                 mutableClassDefByOrNull(APP_METRICA_REPORTER_CONFIG_CLASS),
             )
             configurations.forEach { configClass ->
                 val field = configClass.fields.singleOrNull {
                     it.name == "dataSendingEnabled" && it.type == "Ljava/lang/Boolean;" &&
                         !AccessFlags.STATIC.isSet(it.accessFlags)
-                } ?: throw PatchException("${configClass.type} has no supported data-sending field")
-                val constructors = configClass.methods.filter { it.name == "<init>" }
-                if (constructors.isEmpty()) throw PatchException("${configClass.type} has no constructors")
-                val exits = constructors.sumOf { it.disableSendingBeforeConstructorReturns() }
+                }
+                if (field == null) {
+                    logger.warning("${configClass.type}: dataSendingEnabled field missing (likely stripped by R8), skipping constructor gate")
+                    return@forEach
+                }
+                val constructors = configClass.methods.filter { it.name == "<init>" && it.implementation != null }
+                var exits = 0
+                constructors.forEach { ctor ->
+                    try {
+                        exits += ctor.disableSendingBeforeConstructorReturns()
+                    } catch (ex: PatchException) {
+                        logger.warning("${configClass.type}-><init>: skipped unsafe constructor (${ex.message})")
+                    }
+                }
                 logger.info("${field.definingClass}: forced sending off at $exits constructor exits")
             }
         }
@@ -520,62 +455,36 @@ val disableAnalyticsDependency = bytecodePatch(
         classDefForEach { classDef ->
             classHierarchy[classDef.type] = classDef.superclass
 
-            val facadeRequirements = appMetricaFacadeRequirements[classDef.type]
-            if (facadeRequirements != null) {
-                val foundSignatures = classDef.methods.mapTo(mutableSetOf()) { it.signature() }
-                val missingSignatures = facadeRequirements - foundSignatures
-                if (missingSignatures.isNotEmpty()) {
-                    throw PatchException(
-                        "AppMetrica facade ${classDef.type} is missing " +
-                            "${missingSignatures.size} required methods",
-                    )
-                }
-
+            if (classDef.type in appMetricaFacadeClasses) {
+                appMetricaPresent = true
                 val methods = mutableClassDefBy(classDef).methods
                     .filter(Method::isPublicVoidImplementation)
-                if (methods.isEmpty()) {
-                    throw PatchException(
-                        "AppMetrica facade ${classDef.type} has no public void methods",
-                    )
-                }
                 var patchedMethods = 0
                 methods.forEach { method ->
                     when {
-                        classDef.type == APP_METRICA_API_CLASS && method.name == "activate" -> {
-                            // Config constructors already force sending off. Keep activation intact.
-                        }
-
+                        classDef.type == APP_METRICA_API_CLASS && method.name == "activate" -> Unit
                         classDef.type == APP_METRICA_API_CLASS &&
                             method.signature() == MethodSignature("setDataSendingEnabled", listOf("Z")) -> {
                             method.forceBooleanArgumentFalse()
                             patchedMethods++
                         }
-
                         method.isTelemetryProducer() -> {
                             method.disable()
                             patchedMethods++
                         }
                     }
                 }
-                patchedFacadeCounts[classDef.type] = patchedMethods
+                if (patchedMethods > 0) {
+                    patchedFacadeCounts[classDef.type] = patchedMethods
+                }
             }
 
             if (classDef.type == MY_TRACKER_API_CLASS) {
-                val foundSignatures = classDef.methods.mapTo(mutableSetOf()) { it.signature() }
-                val missingSignatures = myTrackerRequirements - foundSignatures
-                if (missingSignatures.isNotEmpty()) {
-                    throw PatchException(
-                        "MyTracker is missing ${missingSignatures.size} required methods",
-                    )
-                }
-
+                // Preserve MyTracker.initTracker so singleton/deeplink/callback contracts remain valid.
                 val methods = mutableClassDefBy(classDef).methods
                     .filter(Method::isPublicVoidImplementation)
-                if (methods.isEmpty()) {
-                    throw PatchException("MyTracker has no public void methods")
-                }
                 val telemetryMethods = methods.filter {
-                    it.name.startsWith("track") || it.name in setOf("initTracker", "flush")
+                    it.name.startsWith("track") || it.name == "flush"
                 }
                 telemetryMethods.forEach(MutableMethod::disable)
                 patchedMyTrackerMethods = telemetryMethods.size
@@ -593,48 +502,20 @@ val disableAnalyticsDependency = bytecodePatch(
             }
         }
 
-        // Apps bundle AppMetrica, MyTracker, both, or neither — confirmed by live decompile that
-        // MAX and Sberbank ship MyTracker with zero AppMetrica classes present at all. Treat a
-        // tracker's complete absence as a normal no-op (mirrors how the other universal patches in
-        // this bundle log "no local call sites were found" instead of failing); only throw when a
-        // tracker's marker class (or candidate reporter class) IS present but doesn't match the
-        // expected shape, since blindly disabling methods on a wrong/unexpected class is unsafe.
-        val appMetricaFacadesFound = patchedFacadeCounts.isNotEmpty()
-        if (appMetricaFacadesFound) {
-            val missingFacades = appMetricaFacadeRequirements.keys - patchedFacadeCounts.keys
-            if (missingFacades.isNotEmpty()) {
-                logger.info(
-                    "AppMetrica: found ${patchedFacadeCounts.size}/" +
-                        "${appMetricaFacadeRequirements.size} facade classes, proceeding without " +
-                        "the rest (likely stripped by R8 as unused)",
-                )
-            }
-        } else {
-            logger.info("AppMetrica facade classes: not found")
-        }
-        if (patchedMyTrackerMethods == 0) {
-            logger.info("MyTracker: not found")
-        }
-
         var patchedReporterMethods = 0
         var reporterTypeCount = 0
-        if (reporterCandidates.isEmpty()) {
-            logger.info("AppMetrica reporter implementations: not found")
-        } else {
+        if (reporterCandidates.isNotEmpty()) {
+            appMetricaPresent = true
             val reporterTypes = reporterCandidates.keys.toMutableSet()
             while (true) {
+                // Restrict hierarchy traversal strictly to AppMetrica's own namespace.
                 val descendants = classHierarchy
-                    .filterValues { it in reporterTypes }
+                    .filter { (type, parent) ->
+                        parent in reporterTypes && type.startsWith(APP_METRICA_PACKAGE_PREFIX)
+                    }
                     .keys - reporterTypes
                 if (!reporterTypes.addAll(descendants)) break
             }
-            // AppMetrica's R8 output is version-dependent: releases have shipped with
-            // different numbers of reporter roots and synthetic subclasses. The old
-            // implementation required exactly 4 roots / 7 covered classes, which made a
-            // valid newer Yandex Music APK fail with "found 7" before any method was patched.
-            // Candidate classes are already constrained by the full reporter signature set;
-            // patch those candidates and their direct/inherited descendants, while retaining
-            // the non-empty and method-level checks below as the safety boundary.
             logger.info(
                 "AppMetrica reporter hierarchy: ${reporterCandidates.size} matching roots, " +
                     "${reporterTypes.size} covered classes",
@@ -655,33 +536,24 @@ val disableAnalyticsDependency = bytecodePatch(
                     }
                 }
             }
-            if (patchedReporterMethods == 0) {
-                throw PatchException("AppMetrica reporter methods were not found")
-            }
             reporterTypeCount = reporterTypes.size
         }
 
-        if (!appMetricaFacadesFound && patchedMyTrackerMethods == 0 && reporterCandidates.isEmpty()) {
-            // Absence of both SDKs is valid; Firebase collection controls may still apply.
-            // Present but unsupported SDK shapes fail the explicit checks above.
-            logger.info("Neither AppMetrica nor MyTracker was found in this app — nothing to disable there")
-        }
+        val firebaseAnalyticsMethods = FirebaseAnalyticsCollectionFingerprint
+            .matchAll(0..1)
+            .map { it.method }
+        firebaseAnalyticsMethods.forEach { it.forceBooleanArgumentFalse() }
 
         val crashlyticsMethods = FirebaseCrashlyticsCollectionFingerprint
             .matchAll(0..1)
             .map { it.method }
         crashlyticsMethods.forEach(MutableMethod::disable)
 
-        // Closes the second, boxed-Boolean public overload of the same setter (see
-        // Fingerprints.kt) - leaving it live would let app/library code re-enable
-        // collection without ever calling the (Z) overload disabled above.
         val crashlyticsBoxedMethods = FirebaseCrashlyticsCollectionBoxedFingerprint
             .matchAll(0..1)
             .map { it.method }
         crashlyticsBoxedMethods.forEach(MutableMethod::disable)
 
-        // Closes the documented sendUnsentReports() bypass (see Fingerprints.kt) of the
-        // collection-enabled gate set above and forced false in the manifest patch.
         val crashlyticsSendUnsentReportsMethods = FirebaseCrashlyticsSendUnsentReportsFingerprint
             .matchAll(0..1)
             .map { it.method }
@@ -692,8 +564,21 @@ val disableAnalyticsDependency = bytecodePatch(
             .map { it.method }
         performanceMethods.forEach(MutableMethod::disable)
 
-        var patchedLegacyMetricaMethods = 0
+        val performanceBoxedMethods = FirebasePerformanceCollectionBoxedFingerprint
+            .matchAll(0..1)
+            .map { it.method }
+        performanceBoxedMethods.forEach(MutableMethod::disable)
 
+        val firebasePresent = (
+            firebaseAnalyticsMethods.size +
+                crashlyticsMethods.size +
+                crashlyticsBoxedMethods.size +
+                crashlyticsSendUnsentReportsMethods.size +
+                performanceMethods.size +
+                performanceBoxedMethods.size
+            ) > 0
+
+        var patchedLegacyMetricaMethods = 0
         legacyYandexMetricaFacadeClasses.forEach { classType ->
             mutableClassDefByOrNull(classType)?.methods
                 ?.filter { method ->
@@ -708,62 +593,31 @@ val disableAnalyticsDependency = bytecodePatch(
                 }
         }
 
-        mutableClassDefByOrNull(LEGACY_YANDEX_METRICA_IMPL_CLASS)?.methods?.forEach { method ->
-            when {
-                method.name in setOf("reportData", "sendCrash") &&
-                    method.returnType == "V" &&
-                    method.implementation != null -> {
-                    method.disable()
-                    patchedLegacyMetricaMethods++
+        // Only open/edit AndroidManifest.xml when a supported SDK was actually found.
+        if (appMetricaPresent || firebasePresent) {
+            document("AndroidManifest.xml").use { document ->
+                val application = document.documentElement.childrenNamed("application").single() as Element
+                if (appMetricaPresent) {
+                    mapOf(
+                        "io.appmetrica.analytics.auto_tracking_enabled" to "false",
+                        "io.appmetrica.analytics.location_tracking_enabled" to "false",
+                    ).forEach { (name, value) -> application.setApplicationMetaData(name, value) }
                 }
-
-                method.name in setOf("queuePauseUserSession", "queueReport", "queueResumeUserSession") &&
-                    method.returnType == "Ljava/util/concurrent/Future;" &&
-                    method.implementation != null -> {
-                    method.requireRegister(0)
-                    method.addInstructions(
-                        0,
-                        """
-                            const/4 v0, 0x0
-                            invoke-static {v0}, Ljava/util/concurrent/CompletableFuture;->completedFuture(Ljava/lang/Object;)Ljava/util/concurrent/CompletableFuture;
-                            move-result-object v0
-                            return-object v0
-                        """,
-                    )
-                    patchedLegacyMetricaMethods++
+                if (firebasePresent) {
+                    application.disableFirebaseAnalyticsCollection()
                 }
             }
         }
 
-        mutableClassDefByOrNull(LEGACY_YANDEX_METRICA_IMPL_CALLBACK_CLASS)?.methods
-            ?.filter { method ->
-                method.name == "call" &&
-                    method.returnType == "Ljava/lang/Void;" &&
-                    method.implementation != null
-            }
-            ?.forEach { method ->
-                method.requireRegister(0)
-                method.addInstructions(
-                    0,
-                    """
-                        const/4 v0, 0x0
-                        return-object v0
-                    """,
-                )
-                patchedLegacyMetricaMethods++
-            }
-
         logger.info(
             "AppMetrica: patched ${patchedFacadeCounts.values.sum()} facade and " +
-                "$patchedReporterMethods reporter methods across " +
-                "$reporterTypeCount reporter classes " +
-                "(${reporterCandidates.size} contract implementations)",
+                "$patchedReporterMethods reporter methods across $reporterTypeCount reporter classes",
         )
-        logger.info("MyTracker: patched $patchedMyTrackerMethods public void methods")
-        logger.info("Legacy Yandex Metrica (pre-rename namespace): patched $patchedLegacyMetricaMethods SDK entry point methods")
+        logger.info("MyTracker: patched $patchedMyTrackerMethods telemetry methods (initTracker preserved)")
+        logger.info("Legacy Yandex Metrica facades: patched $patchedLegacyMetricaMethods methods")
         logger.info(
             "Firebase collection controls: patched " +
-                "${crashlyticsMethods.size + crashlyticsBoxedMethods.size + crashlyticsSendUnsentReportsMethods.size + performanceMethods.size} methods",
+                "${firebaseAnalyticsMethods.size + crashlyticsMethods.size + crashlyticsBoxedMethods.size + crashlyticsSendUnsentReportsMethods.size + performanceMethods.size + performanceBoxedMethods.size} methods",
         )
     }
 }

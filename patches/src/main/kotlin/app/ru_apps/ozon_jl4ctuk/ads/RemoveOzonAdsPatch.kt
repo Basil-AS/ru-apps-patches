@@ -90,6 +90,7 @@ private fun Method.isListMapMethod() =
 private fun Method.isViewHolderBindMethod(classType: String) =
     name == "bind" &&
         returnType == "V" &&
+        parameterTypes.isNotEmpty() &&
         hasImplementation() &&
         (classType.contains("ViewHolder") || classType.endsWith("VH;"))
 
@@ -353,28 +354,38 @@ val removeOzonAdsPatch = bytecodePatch(
                             method.addInstructions(
                                 0,
                                 """
-                                    invoke-virtual/range {p1 .. p1}, Ljava/lang/Object;->toString()Ljava/lang/String;
-                                    move-result-object v0
-                                    const-string v1, "$OZON_SELECT_CELL_MARKER"
-                                    invoke-virtual {v0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-                                    move-result v1
-                                    if-nez v1, :ozon_common_cell_v2_hide
-                                    const-string v1, "$OZON_SELECT_TITLE_MARKER"
-                                    invoke-virtual {v0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-                                    move-result v1
-                                    if-eqz v1, :ozon_common_cell_v2_continue
+                                    if-eqz p1, :ozon_common_cell_v2_continue
+                                    invoke-virtual/range { p1 .. p1 }, Ljava/lang/Object;->toString()Ljava/lang/String;
+                                    move-result-object t0
+                                    const-string t1, "$OZON_SELECT_CELL_MARKER"
+                                    invoke-virtual { t0, t1 }, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+                                    move-result t1
+                                    if-nez t1, :ozon_common_cell_v2_hide
+                                    const-string t1, "$OZON_SELECT_TITLE_MARKER"
+                                    invoke-virtual { t0, t1 }, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+                                    move-result t1
+                                    if-eqz t1, :ozon_common_cell_v2_continue
                                     :ozon_common_cell_v2_hide
-                                    move-object/from16 v0, p0
-                                    iget-object v0, v0, $classType->itemView:Landroid/view/View;
-                                    invoke-virtual {v0}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
-                                    move-result-object v1
-                                    if-eqz v1, :ozon_common_cell_v2_hidden_return
-                                    const/4 v0, 0x0
-                                    iput v0, v1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    iget-object t0, p0, $classType->itemView:Landroid/view/View;
+                                    invoke-virtual { t0 }, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
+                                    move-result-object t1
+                                    if-eqz t1, :ozon_common_cell_v2_hidden_return
+                                    const/4 t0, 0x0
+                                    iput t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
                                     :ozon_common_cell_v2_hidden_return
                                     return-void
                                     :ozon_common_cell_v2_continue
-                                """,
+                                    iget-object t0, p0, $classType->itemView:Landroid/view/View;
+                                    invoke-virtual { t0 }, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
+                                    move-result-object t1
+                                    if-eqz t1, :ozon_common_cell_v2_done
+                                    iget t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    if-nez t0, :ozon_common_cell_v2_done
+                                    const/4 t0, -0x2
+                                    iput t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    :ozon_common_cell_v2_done
+                                    nop
+                                """.trimIndent(),
                             )
                             patchedOzonSelectCommonCellV2BindMethods++
                         }
@@ -403,28 +414,40 @@ val removeOzonAdsPatch = bytecodePatch(
                             method.addInstructions(
                                 0,
                                 """
-                                    invoke-virtual/range {p1 .. p1}, Ljava/lang/Object;->toString()Ljava/lang/String;
-                                    move-result-object v0
-                                    const-string v1, "$OZON_SELECT_CELL_MARKER"
-                                    invoke-virtual {v0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-                                    move-result v1
-                                    if-nez v1, :ozon_image_title_subtitle_hide
-                                    const-string v1, "$OZON_SELECT_TITLE_MARKER"
-                                    invoke-virtual {v0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-                                    move-result v1
-                                    if-eqz v1, :ozon_image_title_subtitle_continue
+                                    if-eqz p1, :ozon_image_title_subtitle_continue
+                                    invoke-virtual/range { p1 .. p1 }, Ljava/lang/Object;->toString()Ljava/lang/String;
+                                    move-result-object t0
+                                    const-string t1, "$OZON_SELECT_CELL_MARKER"
+                                    invoke-virtual { t0, t1 }, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+                                    move-result t1
+                                    if-nez t1, :ozon_image_title_subtitle_hide
+                                    const-string t1, "$OZON_SELECT_TITLE_MARKER"
+                                    invoke-virtual { t0, t1 }, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+                                    move-result t1
+                                    if-eqz t1, :ozon_image_title_subtitle_continue
                                     :ozon_image_title_subtitle_hide
-                                    invoke-virtual/range {p0 .. p0}, $atomV3Type->getContainerView()Landroid/view/View;
-                                    move-result-object v0
-                                    invoke-virtual {v0}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
-                                    move-result-object v1
-                                    if-eqz v1, :ozon_image_title_subtitle_hidden_return
-                                    const/4 v0, 0x0
-                                    iput v0, v1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    invoke-virtual/range { p0 .. p0 }, $atomV3Type->getContainerView()Landroid/view/View;
+                                    move-result-object t0
+                                    invoke-virtual { t0 }, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
+                                    move-result-object t1
+                                    if-eqz t1, :ozon_image_title_subtitle_hidden_return
+                                    const/4 t0, 0x0
+                                    iput t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
                                     :ozon_image_title_subtitle_hidden_return
                                     return-void
                                     :ozon_image_title_subtitle_continue
-                                """,
+                                    invoke-virtual/range { p0 .. p0 }, $atomV3Type->getContainerView()Landroid/view/View;
+                                    move-result-object t0
+                                    invoke-virtual { t0 }, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
+                                    move-result-object t1
+                                    if-eqz t1, :ozon_image_title_subtitle_done
+                                    iget t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    if-nez t0, :ozon_image_title_subtitle_done
+                                    const/4 t0, -0x2
+                                    iput t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    :ozon_image_title_subtitle_done
+                                    nop
+                                """.trimIndent(),
                             )
                             patchedOzonSelectImageCellBindMethods++
                         }
@@ -437,23 +460,33 @@ val removeOzonAdsPatch = bytecodePatch(
                             method.addInstructions(
                                 0,
                                 """
-                                    invoke-virtual/range {p1 .. p1}, Ljava/lang/Object;->toString()Ljava/lang/String;
-                                    move-result-object v0
-                                    const-string v1, "$OZON_SELECT_CELL_MARKER"
-                                    invoke-virtual {v0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-                                    move-result v0
-                                    if-eqz v0, :ozon_cell_v2_continue
-                                    move-object/from16 v0, p0
-                                    iget-object v0, v0, $classType->itemView:Landroid/view/View;
-                                    invoke-virtual {v0}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
-                                    move-result-object v1
-                                    if-eqz v1, :ozon_cell_v2_hidden_return
-                                    const/4 v0, 0x0
-                                    iput v0, v1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    if-eqz p1, :ozon_cell_v2_continue
+                                    invoke-virtual/range { p1 .. p1 }, Ljava/lang/Object;->toString()Ljava/lang/String;
+                                    move-result-object t0
+                                    const-string t1, "$OZON_SELECT_CELL_MARKER"
+                                    invoke-virtual { t0, t1 }, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+                                    move-result t0
+                                    if-eqz t0, :ozon_cell_v2_continue
+                                    iget-object t0, p0, $classType->itemView:Landroid/view/View;
+                                    invoke-virtual { t0 }, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
+                                    move-result-object t1
+                                    if-eqz t1, :ozon_cell_v2_hidden_return
+                                    const/4 t0, 0x0
+                                    iput t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
                                     :ozon_cell_v2_hidden_return
                                     return-void
                                     :ozon_cell_v2_continue
-                                """,
+                                    iget-object t0, p0, $classType->itemView:Landroid/view/View;
+                                    invoke-virtual { t0 }, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup${'$'}LayoutParams;
+                                    move-result-object t1
+                                    if-eqz t1, :ozon_cell_v2_done
+                                    iget t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    if-nez t0, :ozon_cell_v2_done
+                                    const/4 t0, -0x2
+                                    iput t0, t1, Landroid/view/ViewGroup${'$'}LayoutParams;->height:I
+                                    :ozon_cell_v2_done
+                                    nop
+                                """.trimIndent(),
                             )
                             patchedOzonSelectCellV2BindMethods++
                         }

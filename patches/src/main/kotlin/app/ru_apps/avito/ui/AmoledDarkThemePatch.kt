@@ -8,9 +8,6 @@ import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 private val DARK_COLOR_FILES = listOf(
-    // Newer RUIKit screens reference dark_gray_white directly from the base
-    // palette instead of going through a values-night semantic colour.
-    "res/values/colors.xml",
     "res/values-night/colors.xml",
     "res/values-night-v29/colors.xml",
 )

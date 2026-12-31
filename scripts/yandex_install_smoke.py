@@ -7,13 +7,13 @@ are CI artifacts; APKs, ephemeral keys and full command logs stay private.
 import argparse
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import shutil
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from android_smoke import MORPHE_SHA, MORPHE_URL, command, download, payload_sha, sha
 
@@ -71,13 +71,13 @@ def inspect(*args, log):
 
 
 def input_profile(package, version_code):
-    profiles = json.loads((ROOT / 'research/2026-12-02/patch-profiles.json').read_text())['sets']
+    profiles = json.loads((ROOT / 'scripts/profiles/patch-profiles.json').read_text())['sets']
     matches = [p for p in profiles if p['package'] == package and int(p['version_code']) == version_code]
     if len(matches) != 1 or len(matches[0]['inputs']) != 1 or matches[0]['requires_merge']:
         raise ValueError('Expected exactly one pinned standalone APK profile')
     profile = matches[0]
     original = profile['inputs'][0]
-    sources = json.loads((ROOT / 'research/2026-12-02/official-sources.json').read_text())['applications']
+    sources = json.loads((ROOT / 'scripts/profiles/official-sources.json').read_text())['applications']
     sources = [s for s in sources if s['package'] == package and int(s['version_code']) == version_code]
     if len(sources) != 1:
         raise ValueError('Exact official source metadata is missing or ambiguous')

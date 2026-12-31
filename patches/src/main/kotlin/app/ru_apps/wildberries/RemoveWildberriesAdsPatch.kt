@@ -8,7 +8,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
-import app.privacy.patches.analytics.jl4ctuk.disableAnalyticsDependency
 import app.shared.fieldReferenceOrNull
 import app.shared.removeUsesPermissions
 import app.ru_apps.wildberries.Constants.COMPATIBILITY_WILDBERRIES
@@ -244,7 +243,6 @@ val removeWildberriesAdsPatch = bytecodePatch(
 ) {
     compatibleWith(COMPATIBILITY_WILDBERRIES)
 
-    dependsOn(disableAnalyticsDependency)
     dependsOn(removeWildberriesAdIdPatch)
 
     val hideRecommendationGrids by booleanOption(
@@ -315,7 +313,9 @@ val removeWildberriesAdsPatch = bytecodePatch(
                 classType.isBannersUiWrapperClass() -> {
                     mutableClassDefBy(classDef).methods.forEach { method ->
                         when {
-                            method.name in nullableBannerWrapperGetters && method.hasImplementation() -> {
+                            method.name in nullableBannerWrapperGetters &&
+                                method.returnType.startsWith("L") &&
+                                method.hasImplementation() -> {
                                 method.addInstructions(
                                     0,
                                     """

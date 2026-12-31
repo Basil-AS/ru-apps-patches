@@ -11,7 +11,26 @@ import java.io.*;
 
 /** Local semantic method diff. Does not execute or modify an APK. */
 public class ApkMethodDiff {
- static String q(String s) { return "\""+s.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n").replace("\r","\\r").replace("\t","\\t")+"\""; }
+ static String q(String s) {
+  StringBuilder out = new StringBuilder(s.length() + 2).append('"');
+  for (int i = 0; i < s.length(); i++) {
+   char c = s.charAt(i);
+   switch (c) {
+    case '"' -> out.append("\\\"");
+    case '\\' -> out.append("\\\\");
+    case '\b' -> out.append("\\b");
+    case '\f' -> out.append("\\f");
+    case '\n' -> out.append("\\n");
+    case '\r' -> out.append("\\r");
+    case '\t' -> out.append("\\t");
+    default -> {
+     if (c < 0x20) out.append(String.format("\\u%04x", (int) c));
+     else out.append(c);
+    }
+   }
+  }
+  return out.append('"').toString();
+ }
  static String hash(String s) throws Exception {return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
  interface Sink {void accept(ClassDef c,Method m) throws Exception;}
  static void each(String apk,Sink sink) throws Exception {

@@ -59,9 +59,21 @@ public final class Blacklist {
     public static final String SUFFIX_OFFER = "_blacklist_ad";
     public static final String SUFFIX_SELLER = "_blacklist_user";
 
+    private static final java.util.regex.Pattern WHITESPACE_PATTERN =
+            java.util.regex.Pattern.compile("\\s+");
+    private static final java.util.regex.Pattern NON_ALNUM_PATTERN =
+            java.util.regex.Pattern.compile("[^\\p{L}\\p{Nd}]+");
+    private static final java.util.regex.Pattern ONLINE_SUFFIX_PATTERN =
+            java.util.regex.Pattern.compile("\\s+в сети$");
+    private static final java.util.regex.Pattern MARGIN_INDENTS_PATTERN =
+            java.util.regex.Pattern.compile("margin=Indents\\([^)]*\\)");
+    private static final android.os.Handler MAIN_HANDLER =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final int LONG_PRESS_TAG = 0x6D6F0020;
+
     private static final Object LOCK = new Object();
     private static volatile boolean loaded = false;
-    private static Context appContext;
+    private static volatile Context appContext;
     private static final Set<String> blockedOffers = new LinkedHashSet<>();
     private static final Set<String> blockedSellers = new LinkedHashSet<>();
     // Human-readable labels (offer title / seller name) keyed by id. Local-only
@@ -269,25 +281,32 @@ public final class Blacklist {
     }
 
     private static void putOfferLabel(String offerId, String label) {
-        if (offerId == null || label == null || label.trim().isEmpty()) {
+        if (offerId == null || label == null) {
+            return;
+        }
+        String trimmed = label.trim();
+        if (trimmed.isEmpty()) {
             return;
         }
         ensureLoaded();
         synchronized (LOCK) {
-            if (blockedOffers.contains(offerId) && !label.equals(offerLabels.get(offerId))) {
-                offerLabels.put(offerId, label.trim());
+            if (blockedOffers.contains(offerId) && !trimmed.equals(offerLabels.get(offerId))) {
+                offerLabels.put(offerId, trimmed);
                 persist();
             }
         }
     }
 
     private static void putOfferSellerLabel(String offerId, String sellerName) {
-        if (offerId == null || sellerName == null || sellerName.trim().isEmpty()) {
+        if (offerId == null || sellerName == null) {
+            return;
+        }
+        String trimmed = sellerName.trim();
+        if (trimmed.isEmpty()) {
             return;
         }
         ensureLoaded();
         synchronized (LOCK) {
-            String trimmed = sellerName.trim();
             if (blockedOffers.contains(offerId) && !trimmed.equals(offerSellerLabels.get(offerId))) {
                 offerSellerLabels.put(offerId, trimmed);
                 persist();
@@ -296,13 +315,17 @@ public final class Blacklist {
     }
 
     private static void putSellerLabel(String userKey, String label) {
-        if (userKey == null || label == null || label.trim().isEmpty()) {
+        if (userKey == null || label == null) {
+            return;
+        }
+        String trimmed = label.trim();
+        if (trimmed.isEmpty()) {
             return;
         }
         ensureLoaded();
         synchronized (LOCK) {
-            if (blockedSellers.contains(userKey) && !label.equals(sellerLabels.get(userKey))) {
-                sellerLabels.put(userKey, label.trim());
+            if (blockedSellers.contains(userKey) && !trimmed.equals(sellerLabels.get(userKey))) {
+                sellerLabels.put(userKey, trimmed);
                 persist();
             }
         }
@@ -420,8 +443,9 @@ public final class Blacklist {
         if (name == null) {
             return null;
         }
-        String value = name.replace('\u00A0', ' ').trim().toLowerCase(java.util.Locale.ROOT)
-                .replace('ё', 'е').replaceAll("\\s+", " ");
+        String value = WHITESPACE_PATTERN.matcher(
+                name.replace('\u00A0', ' ').trim().toLowerCase(java.util.Locale.ROOT)
+                        .replace('ё', 'е')).replaceAll(" ");
         if (value.isEmpty() || "null".equals(value) || GENERIC_SELLER_NAMES.contains(value)) {
             return null;
         }
@@ -648,6 +672,7 @@ public final class Blacklist {
         synchronized (LOCK) {
             blockedSellers.clear();
             sellerLabels.clear();
+            sellerLinks.clear();
             sellerTimes.clear();
             persist();
         }
@@ -840,140 +865,28 @@ public final class Blacklist {
                 restore(root);
             }
 
-            // Detect the long-press with a GestureDetector fed by a touch listener
-            // that stays NON-consuming for normal taps/clicks/swipes (returns false,
-            // so the tile's own handlers run) but SWALLOWS the gesture once the
-            // long-press fires — otherwise a tile that opens on tap (notably the big
-            // cars/estate gallery tiles) treats the same press as a tap and navigates
-            // to the advert on release. setOnLongClickListener is avoided on purpose:
-            // it makes every view longClickable, so a leaf that used to let the tap
-            // bubble up to the clickable tile swallows it and the advert never opens.
-            final boolean[] longPressFired = {false};
-            final android.view.GestureDetector detector = new android.view.GestureDetector(
-                    root.getContext(),
-                    new android.view.GestureDetector.SimpleOnGestureListener() {
-                        @Override
-                        public boolean onDown(android.view.MotionEvent e) {
-                            // Track the gesture so the long-press timer runs on every
-                            // variant, including children that don't consume the down.
-                            return true;
-                        }
-
-                        @Override
-                        public void onLongPress(android.view.MotionEvent e) {
-                            longPressFired[0] = true;
-                            // Subtle haptic tick on proc (respects the system haptic
-                            // setting; no VIBRATE permission needed).
-                            try {
-                                root.performHapticFeedback(
-                                        android.view.HapticFeedbackConstants.LONG_PRESS);
-                            } catch (Throwable ignored) {
-                            }
-                            showBlockDialog(root.getContext(), root, boundItem);
-                        }
-                    });
-            final android.view.View.OnTouchListener touch =
-                    new android.view.View.OnTouchListener() {
-                        @Override
-                        public boolean onTouch(android.view.View v, android.view.MotionEvent ev) {
-                            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                                longPressFired[0] = false;
-                            }
-                            detector.onTouchEvent(ev);
-                            // Only consume once the long-press has fired, so taps,
-                            // clicks and gallery swipes still reach Avito's handlers.
-                            return longPressFired[0];
-                        }
-                    };
-            // Some snippets (e.g. extended-gallery tiles) have a scrollable image
-            // pager whose child views are added during bind, so re-attach across
-            // the whole tree after layout to detect a long-press anywhere on the
-            // tile. Returning false means we never replace any view's effective
-            // touch handling (its onTouchEvent still runs).
-            attachTouchRecursive(root, touch);
-            root.post(new Runnable() {
+            // Attach long-press directly on the tile root without using hidden
+            // View.mListenerInfo reflection or overwriting child OnTouchListeners
+            // (so swipeable photo galleries keep their native touch handling).
+            root.setTag(LONG_PRESS_TAG, boundItem);
+            root.setLongClickable(true);
+            root.setOnLongClickListener(new android.view.View.OnLongClickListener() {
                 @Override
-                public void run() {
-                    attachTouchRecursive(root, touch);
+                public boolean onLongClick(android.view.View v) {
+                    Object activeItem = v.getTag(LONG_PRESS_TAG);
+                    if (activeItem == null) {
+                        return false;
+                    }
+                    try {
+                        v.performHapticFeedback(
+                                android.view.HapticFeedbackConstants.LONG_PRESS);
+                    } catch (Throwable ignored) {
+                    }
+                    showBlockDialog(v.getContext(), v, activeItem);
+                    return true;
                 }
             });
         } catch (Throwable ignored) {
-        }
-    }
-
-    public static void attachTouchRecursive(android.view.View view, android.view.View.OnTouchListener observer) {
-        try {
-            // CHAIN rather than replace: some tile views — notably the "extended"
-            // snippet's swipeable photo gallery — open the advert through their OWN
-            // OnTouchListener. A plain setOnTouchListener would overwrite it, so
-            // tapping the photos would do nothing. We preserve any existing listener
-            // and call it after feeding our (non-consuming) long-press observer.
-            android.view.View.OnTouchListener existing = existingTouchListener(view);
-            android.view.View.OnTouchListener original =
-                    (existing instanceof ChainTouch) ? ((ChainTouch) existing).original : existing;
-            view.setOnTouchListener(new ChainTouch(observer, original));
-            if (view instanceof android.view.ViewGroup) {
-                android.view.ViewGroup group = (android.view.ViewGroup) view;
-                for (int i = 0; i < group.getChildCount(); i++) {
-                    attachTouchRecursive(group.getChildAt(i), observer);
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /**
-     * Feeds touches to our long-press observer first. While the observer stays
-     * passive (normal taps/swipes) the event is delegated to the view's pre-existing
-     * OnTouchListener so its native behaviour — e.g. the photo gallery's tap-to-open
-     * — is preserved. Once the observer claims the gesture (a long-press fired), the
-     * event is swallowed and NOT passed on, so the tile can't also navigate.
-     */
-    private static final class ChainTouch implements android.view.View.OnTouchListener {
-        private final android.view.View.OnTouchListener observer;
-        final android.view.View.OnTouchListener original;
-
-        ChainTouch(android.view.View.OnTouchListener observer, android.view.View.OnTouchListener original) {
-            this.observer = observer;
-            this.original = original;
-        }
-
-        @Override
-        public boolean onTouch(android.view.View v, android.view.MotionEvent ev) {
-            boolean consumed = false;
-            try {
-                consumed = observer.onTouch(v, ev);
-            } catch (Throwable ignored) {
-            }
-            if (consumed) {
-                return true;
-            }
-            try {
-                if (original != null) {
-                    return original.onTouch(v, ev);
-                }
-            } catch (Throwable ignored) {
-            }
-            return false;
-        }
-    }
-
-    /** Reads a View's current OnTouchListener (hidden field) so it can be chained. */
-    private static android.view.View.OnTouchListener existingTouchListener(android.view.View view) {
-        try {
-            java.lang.reflect.Field liField = android.view.View.class.getDeclaredField("mListenerInfo");
-            liField.setAccessible(true);
-            Object listenerInfo = liField.get(view);
-            if (listenerInfo == null) {
-                return null;
-            }
-            java.lang.reflect.Field otField = listenerInfo.getClass().getDeclaredField("mOnTouchListener");
-            otField.setAccessible(true);
-            Object value = otField.get(listenerInfo);
-            return (value instanceof android.view.View.OnTouchListener)
-                    ? (android.view.View.OnTouchListener) value : null;
-        } catch (Throwable ignored) {
-            return null;
         }
     }
 
@@ -1615,15 +1528,15 @@ public final class Blacklist {
             return null;
         }
         value = value.toLowerCase(java.util.Locale.US).replace('ё', 'е');
-        value = value.replaceAll("[^\\p{L}\\p{Nd}]+", " ");
-        value = " " + value.replaceAll("\\s+", " ").trim() + " ";
+        value = NON_ALNUM_PATTERN.matcher(value).replaceAll(" ");
+        value = " " + WHITESPACE_PATTERN.matcher(value).replaceAll(" ").trim() + " ";
         String[] noise = new String[] {
                 "работа", "вакансия", "вакансии", "в", "на", "для", "и", "ооо", "ип"
         };
         for (int i = 0; i < noise.length; i++) {
             value = value.replace(" " + noise[i] + " ", " ");
         }
-        value = value.replaceAll("\\s+", "");
+        value = WHITESPACE_PATTERN.matcher(value).replaceAll("");
         return value.length() < 3 ? null : value;
     }
 
@@ -1668,16 +1581,25 @@ public final class Blacklist {
     }
 
     private static void trimSeenSellerCache() {
-        if (seenOfferSellerKeys.size() <= 300) {
-            return;
+        if (seenOfferSellerKeys.size() > 300) {
+            Iterator<String> it = seenOfferSellerKeys.keySet().iterator();
+            int remove = seenOfferSellerKeys.size() - 240;
+            while (it.hasNext() && remove > 0) {
+                String key = it.next();
+                it.remove();
+                seenOfferSellerNames.remove(key);
+                remove--;
+            }
         }
-        Iterator<String> it = seenOfferSellerKeys.keySet().iterator();
-        int remove = seenOfferSellerKeys.size() - 240;
-        while (it.hasNext() && remove > 0) {
-            String key = it.next();
-            it.remove();
-            seenOfferSellerNames.remove(key);
-            remove--;
+        if (seenSellerAliasKeys.size() > 300) {
+            Iterator<String> it = seenSellerAliasKeys.keySet().iterator();
+            int remove = seenSellerAliasKeys.size() - 240;
+            while (it.hasNext() && remove > 0) {
+                String alias = it.next();
+                it.remove();
+                seenSellerAliasNames.remove(alias);
+                remove--;
+            }
         }
     }
 
@@ -1802,7 +1724,8 @@ public final class Blacklist {
         if (isBlank(normalized)) {
             return null;
         }
-        normalized = normalized.toLowerCase(java.util.Locale.US).replaceAll("\\s+", " ").trim();
+        normalized = WHITESPACE_PATTERN.matcher(normalized.toLowerCase(java.util.Locale.US))
+                .replaceAll(" ").trim();
         return normalized.isEmpty() ? null : JOB_EMPLOYER_PREFIX + normalized;
     }
 
@@ -1817,11 +1740,6 @@ public final class Blacklist {
     private static String jobEmployerUriOf(Object item) {
         Object employer = callObject(item, "getEmployer");
         String direct = uriStringOf(employer);
-        if (!isBlank(direct)) {
-            return direct;
-        }
-        employer = fieldObject(item, "f36730e");
-        direct = uriStringOf(employer);
         if (!isBlank(direct)) {
             return direct;
         }
@@ -1925,8 +1843,8 @@ public final class Blacklist {
             value = value.substring(1).trim();
         }
         value = value.replace('\u00A0', ' ');
-        value = value.replaceAll("\\s+в сети$", "");
-        value = value.replaceAll("\\s+", " ").trim();
+        value = ONLINE_SUFFIX_PATTERN.matcher(value).replaceAll("");
+        value = WHITESPACE_PATTERN.matcher(value).replaceAll(" ").trim();
         return (value.isEmpty() || "null".equals(value)) ? null : value;
     }
 
@@ -2353,7 +2271,7 @@ public final class Blacklist {
 
     /** Params without their margins, so left and right tiles of one kind compare equal. */
     private static String beduinParamsShape(Object params) {
-        return params.toString().replaceAll("margin=Indents\\([^)]*\\)", "");
+        return MARGIN_INDENTS_PATTERN.matcher(params.toString()).replaceAll("");
     }
 
     private static Integer parseIntField(String text, String key) {
@@ -2437,7 +2355,7 @@ public final class Blacklist {
             }
             entries = new ArrayList<>(beduinLists.entrySet());
         }
-        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+        MAIN_HANDLER.post(new Runnable() {
             @Override
             public void run() {
                 for (java.util.Map.Entry<Object, List<?>> entry : entries) {
@@ -2794,11 +2712,14 @@ public final class Blacklist {
     // thread, where MorpheBlockMenu initializes safely and does the real work.
     private static volatile Object pendingAdvertPresenter;
     private static volatile Object pendingAdvert;
-    private static android.os.Handler advertToolbarHandler;
     private static final Runnable ADVERT_TOOLBAR_INSTALL = new Runnable() {
         @Override
         public void run() {
-            app.avito.morphe.MorpheBlockMenu.installAdvert(pendingAdvertPresenter, pendingAdvert);
+            Object presenter = pendingAdvertPresenter;
+            Object advert = pendingAdvert;
+            pendingAdvertPresenter = null;
+            pendingAdvert = null;
+            app.avito.morphe.MorpheBlockMenu.installAdvert(presenter, advert);
         }
     };
 
@@ -2811,30 +2732,25 @@ public final class Blacklist {
         try {
             pendingAdvertPresenter = presenter;
             pendingAdvert = advertDetails;
-            android.os.Handler h = advertToolbarHandler();
             // Coalesce the pipeline's many emissions into a single install.
-            h.removeCallbacks(ADVERT_TOOLBAR_INSTALL);
-            h.postDelayed(ADVERT_TOOLBAR_INSTALL, 450);
+            MAIN_HANDLER.removeCallbacks(ADVERT_TOOLBAR_INSTALL);
+            MAIN_HANDLER.postDelayed(ADVERT_TOOLBAR_INSTALL, 450);
         } catch (Throwable ignored) {
         }
-    }
-
-    private static synchronized android.os.Handler advertToolbarHandler() {
-        if (advertToolbarHandler == null) {
-            advertToolbarHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-        }
-        return advertToolbarHandler;
     }
 
     // Seller-profile (extended profile) toolbar block action — same deferral
     // pattern as the advert toolbar above.
     private static volatile Object pendingSellerKey;
     private static volatile Object pendingSellerProfile;
-    private static android.os.Handler sellerToolbarHandler;
     private static final Runnable SELLER_TOOLBAR_INSTALL = new Runnable() {
         @Override
         public void run() {
-            app.avito.morphe.MorpheBlockMenu.installSeller(pendingSellerKey, pendingSellerProfile);
+            Object key = pendingSellerKey;
+            Object profile = pendingSellerProfile;
+            pendingSellerKey = null;
+            pendingSellerProfile = null;
+            app.avito.morphe.MorpheBlockMenu.installSeller(key, profile);
         }
     };
 
@@ -2854,9 +2770,8 @@ public final class Blacklist {
             }
             pendingSellerKey = userKey;
             pendingSellerProfile = profile;
-            android.os.Handler h = sellerToolbarHandler();
-            h.removeCallbacks(SELLER_TOOLBAR_INSTALL);
-            h.postDelayed(SELLER_TOOLBAR_INSTALL, 450);
+            MAIN_HANDLER.removeCallbacks(SELLER_TOOLBAR_INSTALL);
+            MAIN_HANDLER.postDelayed(SELLER_TOOLBAR_INSTALL, 450);
         } catch (Throwable ignored) {
         }
     }
@@ -2873,13 +2788,6 @@ public final class Blacklist {
             }
         }
         return true;
-    }
-
-    private static synchronized android.os.Handler sellerToolbarHandler() {
-        if (sellerToolbarHandler == null) {
-            sellerToolbarHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-        }
-        return sellerToolbarHandler;
     }
 
     public static String callString(Object target, String method) {
@@ -3083,6 +2991,7 @@ public final class Blacklist {
                 offerLabels.clear();
                 offerSellerLabels.clear();
                 sellerLabels.clear();
+                sellerLinks.clear();
                 offerTimes.clear();
                 sellerTimes.clear();
             }

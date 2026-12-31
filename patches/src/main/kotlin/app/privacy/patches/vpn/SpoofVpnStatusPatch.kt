@@ -3,9 +3,12 @@ package app.privacy.patches.vpn
 
 import app.morphe.patcher.extensions.InstructionExtensions.instructionsOrNull
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.classDefForEach
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.shared.*
+import app.shared.intConstant
+import app.shared.methodReferenceOrNull
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction30t
@@ -15,22 +18,31 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 
 internal const val VPN_RUNTIME = "Lapp/privacy/morphe/VpnMask;"
 
-internal val vpnRuntimePatch = bytecodePatch {
+internal val vpnRuntimePatch = patch {
     extendWith("extensions/privacy.mpe")
 }
+
+private val EXCLUDED_LIBRARY_PREFIXES = listOf(
+    "Lapp/privacy/morphe/",
+    "Lorg/webrtc/",
+    "Lorg/chromium/",
+    "Landroidx/work/",
+    "Lcom/google/android/exoplayer2/",
+    "Landroidx/media3/",
+)
 
 internal enum class VpnEditKind { TRANSPORT, CAPABILITY, INTERFACE_COMPARISON, LEGACY_COMPARISON, LEGACY_CONNECTED }
 internal data class VpnEdit(val index: Int, val kind: VpnEditKind, val replacement: String? = null, val takeBranch: Boolean = false)
 
 /** Planning never mutates source instructions, so all evidence uses the original method. */
 internal fun Method.vpnStatusEdits(): List<VpnEdit> {
-    if (definingClass.startsWith("Lapp/privacy/morphe/")) return emptyList()
+    if (EXCLUDED_LIBRARY_PREFIXES.any { definingClass.startsWith(it) }) return emptyList()
     val instructions = instructionsOrNull?.toList() ?: return emptyList()
     val hasLegacyType = instructions.any {
         it.methodReferenceOrNull()?.let { ref ->
             ref.definingClass == "Landroid/net/NetworkInfo;" && ref.name == "getType"
         } == true
-    } && !definingClass.startsWith("Lorg/webrtc/") && !definingClass.startsWith("Lorg/chromium/")
+    }
     val flow by lazy { VpnInstructionFlow(this, instructions) }
     val edits = mutableListOf<VpnEdit>()
     instructions.forEachIndexed { index, instruction ->
@@ -41,16 +53,23 @@ internal fun Method.vpnStatusEdits(): List<VpnEdit> {
                 reference.name in setOf("hasTransport", "hasCapability") &&
                 instruction.opcode in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE)
             ) {
-                // Same registers and invoke width. The wrapper checks the actual argument,
-                // including dynamic values, and delegates every non-VPN value to Android.
                 val target = "$VPN_RUNTIME->${reference.name}(Landroid/net/NetworkCapabilities;I)Z"
-                edits += VpnEdit(index, if (reference.name == "hasTransport") VpnEditKind.TRANSPORT else VpnEditKind.CAPABILITY,
-                    instruction.staticInvoke(target))
+                edits += VpnEdit(
+                    index,
+                    if (reference.name == "hasTransport") VpnEditKind.TRANSPORT else VpnEditKind.CAPABILITY,
+                    instruction.staticInvoke(target),
+                )
                 return@forEachIndexed
             }
             val result = instructions.getOrNull(index + 1) as? OneRegisterInstruction
             if (result?.opcode != Opcode.MOVE_RESULT) return@forEachIndexed
-            if (reference.definingClass !in setOf("Ljava/lang/String;", "Lkotlin/jvm/internal/Intrinsics;", "Landroid/net/NetworkInfo;")) return@forEachIndexed
+            if (reference.definingClass !in setOf(
+                    "Ljava/lang/String;",
+                    "Lkotlin/jvm/internal/Intrinsics;",
+                    "Lkotlin/text/StringsKt;",
+                    "Landroid/net/NetworkInfo;",
+                )
+            ) return@forEachIndexed
             val args = instruction.invokeRegisters()
             if (isVpnNameComparison(reference, args.map { flow.valueBefore(index, it) })) {
                 edits += VpnEdit(index + 1, VpnEditKind.INTERFACE_COMPARISON, intConstant(result.registerA))
@@ -67,7 +86,6 @@ internal fun Method.vpnStatusEdits(): List<VpnEdit> {
             if ((left == VpnValue.NetworkType && right == VpnValue.Integer(17)) ||
                 (right == VpnValue.NetworkType && left == VpnValue.Integer(17))
             ) {
-                // Only the explicit TYPE_VPN test, not the object's type or its type switch.
                 edits += VpnEdit(index, VpnEditKind.LEGACY_COMPARISON, takeBranch = instruction.opcode == Opcode.IF_NE)
             }
         }
@@ -76,7 +94,6 @@ internal fun Method.vpnStatusEdits(): List<VpnEdit> {
 }
 
 internal fun MutableMethod.applyVpnStatusEdits(edits: List<VpnEdit>) {
-    // Every edit replaces one instruction; no new registers or shifted indices.
     edits.forEach { edit ->
         when {
             edit.replacement != null -> replaceInstruction(edit.index, edit.replacement)
@@ -90,11 +107,12 @@ internal fun MutableMethod.applyVpnStatusEdits(edits: List<VpnEdit>) {
 }
 
 @Suppress("unused")
-val spoofVpnStatusPatch = bytecodePatch(
+val spoofVpnStatusPatch = patch(
     name = "Spoof VPN status",
     description = "Masks TRANSPORT_VPN and NOT_VPN through typed runtime guards, plus proven " +
-        "legacy/type and tunnel-name comparisons. Preserves other transports, DNS, routes, " +
-        "interface enumeration and callbacks. Native, reflective and server-side detection is not covered.",
+        "legacy/type and tunnel-name comparisons. Excludes WebRTC, Chromium, WorkManager, ExoPlayer and Media3. " +
+        "Preserves other transports, DNS, routes, interface enumeration and callbacks. " +
+        "Native, reflective and server-side detection is not covered.",
     default = false,
 ) {
     dependsOn(vpnRuntimePatch)

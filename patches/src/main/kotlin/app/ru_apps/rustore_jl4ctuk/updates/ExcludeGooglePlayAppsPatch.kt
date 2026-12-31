@@ -63,11 +63,19 @@ val excludeGooglePlayAppsPatch = bytecodePatch(
                 exclusionBranch.target,
             ),
         )
+        val stringParamIndex = method.parameterTypes.indexOfFirst {
+            it.toString() == "Ljava/lang/String;"
+        }
+        require(stringParamIndex >= 0) {
+            "Expected String installer-source parameter"
+        }
+        val isStatic = com.android.tools.smali.dexlib2.AccessFlags.STATIC.isSet(method.accessFlags)
+        val paramSlot = if (isStatic) stringParamIndex else stringParamIndex + 1
         method.addInstructions(
             0,
             """
-                const-string p1, "$GOOGLE_PLAY_PACKAGE"
-            """,
+                const-string p$paramSlot, "$GOOGLE_PLAY_PACKAGE"
+            """.trimIndent(),
         )
     }
 }

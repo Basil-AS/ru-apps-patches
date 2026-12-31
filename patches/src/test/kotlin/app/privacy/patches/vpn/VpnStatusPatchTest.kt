@@ -315,4 +315,52 @@ class VpnStatusPatchTest {
         assertEquals(VpnValue.Unknown, flow.valueBefore(2, 1))
         assertEquals(VpnValue.Unknown, flow.valueBefore(3, 1))
     }
+
+    @Test
+    fun `if-eqz null check on tracked interface register preserves provenance`() {
+        val target = method(listOf(
+            call(iface, "getName", result = text, args = listOf(3)), // addr 0 (3u)
+            ImmutableInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0), // addr 3 (1u)
+            ImmutableInstruction21t(Opcode.IF_EQZ, 0, 8), // addr 4 (2u) -> addr 12
+            literal(1, "tun0"), // addr 6 (2u)
+            call(text, "startsWith", listOf(text), args = listOf(0, 1)), // addr 8 (3u)
+            ImmutableInstruction11x(Opcode.MOVE_RESULT, 2), // addr 11 (1u)
+            end, // addr 12 (1u)
+        ))
+        assertEquals(listOf(VpnEditKind.INTERFACE_COMPARISON), target.vpnStatusEdits().map { it.kind })
+    }
+
+    @Test
+    fun `kotlin StringsKt tunnel comparisons are recognized`() {
+        val stringsKt = "Lkotlin/text/StringsKt;"
+        val startsWithRef = ImmutableMethodReference(
+            stringsKt, "startsWith\$default",
+            listOf(text, text, "Z", "I", "Ljava/lang/Object;"), "Z",
+        )
+        val target = method(listOf(
+            call(iface, "getName", result = text, args = listOf(3)),
+            ImmutableInstruction11x(Opcode.MOVE_RESULT_OBJECT, 0),
+            literal(1, "tun"),
+            ImmutableInstruction11n(Opcode.CONST_4, 2, 0),
+            ImmutableInstruction11n(Opcode.CONST_4, 3, 2),
+            ImmutableInstruction11n(Opcode.CONST_4, 4, 0),
+            ImmutableInstruction35c(Opcode.INVOKE_STATIC, 5, 0, 1, 2, 3, 4, startsWithRef),
+            ImmutableInstruction11x(Opcode.MOVE_RESULT, 5),
+            end,
+        ))
+        assertEquals(listOf(VpnEditKind.INTERFACE_COMPARISON), target.vpnStatusEdits().map { it.kind })
+    }
+
+    @Test
+    fun `webrtc classes are excluded from all vpn status edits`() {
+        val target = method(
+            body = listOf(
+                call(caps, "hasTransport", listOf("I"), args = listOf(0, 1)),
+                ImmutableInstruction11x(Opcode.MOVE_RESULT, 2),
+                end,
+            ),
+            owner = "Lorg/webrtc/NetworkMonitor;",
+        )
+        assertTrue(target.vpnStatusEdits().isEmpty())
+    }
 }

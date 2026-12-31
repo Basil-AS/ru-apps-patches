@@ -122,20 +122,9 @@ gradle-app.setting
 # Dependency directories
 node_modules/
 
-# gradle properties, due to Github token
-./gradle.properties
-
 # Ignore IDEA files
 .idea/
 local.properties
-
-# BEGIN UNIVERSAL AGENT KIT
-AGENT.local.md
-.agent-cache/
-*.agent-local.*
-.agents/runtime/
-.agents/tmp/
-# END UNIVERSAL AGENT KIT
 
 # Private APK inputs, outputs, signing material, runtime logs and local evidence
 *.apks
@@ -151,5 +140,6 @@ artifacts/
 private/
 public-beta/
 __pycache__/
+.ruff_cache/
 runtime-private/
 runtime-report/

@@ -2,9 +2,9 @@ import hashlib
 import json
 import tempfile
 import unittest
-from unittest import mock
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from verify_rustore_downloads import MatrixError, load_matrix, verify_download
 

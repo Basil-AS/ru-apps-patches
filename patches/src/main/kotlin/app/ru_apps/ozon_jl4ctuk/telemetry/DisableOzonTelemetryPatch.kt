@@ -14,6 +14,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import org.w3c.dom.Element
 import java.util.logging.Logger
@@ -146,17 +147,15 @@ private fun MutableMethod.disableVkIdTracerInitialization() {
     val (constructionIndex, constructionInstruction) =
         tracerConstructions.single()
     val register = (constructionInstruction as OneRegisterInstruction).registerA
-    replaceInstruction(
-        constructionIndex,
-        "new-instance v$register, Ljava/lang/IllegalStateException;",
-    )
-    addInstructions(
-        constructionIndex + 1,
-        """
-            invoke-direct {v$register}, Ljava/lang/IllegalStateException;-><init>()V
-            throw v$register
-        """.trimIndent(),
-    )
+    val initIndex = (constructionIndex + 1 until instructions.size).firstOrNull { idx ->
+        val inst = instructions[idx]
+        val ref = (inst as? ReferenceInstruction)?.reference as? MethodReference
+        inst.opcode in setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE) &&
+            ref?.definingClass == tracerType &&
+            ref.name == "<init>"
+    } ?: throw PatchException("Could not find VK ID Tracer constructor invocation")
+    replaceInstruction(initIndex, "nop")
+    replaceInstruction(constructionIndex, app.shared.intConstant(register, 0))
 }
 
 @Suppress("unused")

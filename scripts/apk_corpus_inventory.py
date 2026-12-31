@@ -8,21 +8,19 @@ import argparse
 import collections
 import hashlib
 import json
-from pathlib import Path
 import struct
 import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
 
+from common import sha256_file as sha
 from loguru import logger
+
 logger.disable("androguard")
-from androguard.core.apk import APK
-from androguard.core.axml import AXMLPrinter
+from androguard.core.apk import APK  # noqa: E402
+from androguard.core.axml import AXMLPrinter  # noqa: E402
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-
-
-def sha(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def attrs(element):
@@ -48,7 +46,7 @@ def network_security(apk, application_attributes):
         return result
     try:
         resources = apk.get_android_resources()
-        for config, name in resources.get_resolved_res_configs(int(reference.removeprefix("@"), 16)):
+        for _config, name in resources.get_resolved_res_configs(int(reference.removeprefix("@"), 16)):
             data = apk.get_file(name)
             def tree(node):
                 return {"tag": node.tag, "attributes": dict(node.attrib), "text": node.text.strip() if node.text else None,
@@ -169,7 +167,7 @@ def main():
         candidate = previous.get(path.name)
         row = candidate if candidate is not None and candidate["sha256"] == sha(path) else inspect(path)
         rows.append(row)
-        result = {"schema_version": 1, "date": "2026-12-02", "stage": "static_inventory", "apks": rows, "applications": summarize(rows)}
+        result = {"schema_version": 1, "date": datetime.now(timezone.utc).date().isoformat(), "stage": "static_inventory", "apks": rows, "applications": summarize(rows)}
         args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
         print(json.dumps({key: row[key] for key in ["file", "package", "version_name", "version_code", "split", "native_abis", "dex_count", "signature_schemes_present"]}), flush=True)
 

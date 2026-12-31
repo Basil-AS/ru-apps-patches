@@ -9,6 +9,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructionsOrNull
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.resourcePatch
 import app.shared.childrenNamed
 import app.shared.methodReferenceOrNull
@@ -55,7 +56,7 @@ private fun Method.isKonveyorBind(definingClass: String, getItem: Method): Boole
  * entry; declared `exported` so it can also be opened directly for testing via
  * `adb shell am start`.
  */
-val registerMorpheSettingsActivityPatch = resourcePatch {
+private val registerMorpheSettingsActivityPatch = resourcePatch {
     compatibleWith(COMPATIBILITY_AVITO)
 
     execute {
@@ -68,7 +69,7 @@ val registerMorpheSettingsActivityPatch = resourcePatch {
 
             val activity = document.createElement("activity")
             activity.setAttribute("android:name", MORPHE_SETTINGS_ACTIVITY)
-            activity.setAttribute("android:exported", "true")
+            activity.setAttribute("android:exported", "false")
             activity.setAttribute("android:label", "Настройки Morphe")
             activity.setAttribute("android:theme", "@style/Theme.Avito")
             application.appendChild(activity)
@@ -137,20 +138,20 @@ val morpheSettingsPatch = bytecodePatch(
         // class so no interface name is needed, and the bind method's obfuscated name
         // is read off the match rather than pinned (it was `e` on 226/227 but rolls).
         var bindHooks = 0
-        getAllClassesWithString(KONVEYOR_BIND_MARKER).forEach { classDef ->
+        classDefForEach { classDef ->
             val getItem = classDef.methods.firstOrNull { method ->
                 method.name == "getItem" &&
                     method.isRegularInstanceMethod() &&
                     method.parameterTypes.map { it.toString() } == listOf("I") &&
                     method.returnType.startsWith("L")
-            } ?: return@forEach
+            } ?: return@classDefForEach
 
             // The payload bind carries a stable Konveyor trace marker and calls this
             // concrete presenter's getItem(int). Together those anchors distinguish
             // it from RecyclerView and unrelated adapter methods with the same shape.
             val bind = classDef.methods.firstOrNull { method ->
                 method.isKonveyorBind(classDef.type, getItem)
-            } ?: return@forEach
+            } ?: return@classDefForEach
 
             val mutableBind = mutableClassDefBy(classDef).methods
                 .first { it.name == bind.name && it.parameterTypes == bind.parameterTypes }

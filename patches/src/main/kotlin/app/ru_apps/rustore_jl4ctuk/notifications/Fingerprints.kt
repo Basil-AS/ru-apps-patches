@@ -3,19 +3,20 @@ package app.ru_apps.rustore_jl4ctuk.notifications
 
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
+import app.shared.containsAllStrings
 
 /** Matches the button ViewModel implementation without relying on any R8 descriptor. */
 object NotificationButtonViewModelConstructorFingerprint : Fingerprint(
     name = "<init>",
     returnType = "V",
     parameters = listOf("L", "L", "L"),
-    strings = listOf("hasUnreadRuStoreNoticesUseCase"),
     custom = { method, classDef ->
-        classDef.sourceFile == "NotificationCenterIconButtonViewModelImpl.kt" &&
+        method.containsAllStrings("hasUnreadRuStoreNoticesUseCase") &&
+            (classDef.sourceFile == "NotificationCenterIconButtonViewModelImpl.kt" &&
             AccessFlags.FINAL.isSet(classDef.accessFlags) &&
             classDef.superclass != "Ljava/lang/Object;" &&
             classDef.interfaces.size == 1 &&
-            method.implementation != null
+            method.implementation != null)
     },
 )
 
@@ -39,9 +40,9 @@ object NotificationCenterIconButtonWidgetFingerprint : Fingerprint(
         "I",
         "I",
     ),
-    strings = listOf("notification_center"),
     custom = { method, classDef ->
-        classDef.sourceFile == "NotificationCenterIconButtonWidget.kt" &&
-            method.implementation != null
+        method.containsAllStrings("notification_center") &&
+            (classDef.sourceFile == "NotificationCenterIconButtonWidget.kt" &&
+            method.implementation != null)
     },
 )
